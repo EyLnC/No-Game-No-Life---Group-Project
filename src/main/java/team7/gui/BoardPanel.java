@@ -33,7 +33,7 @@ import team7.service.GameService;
  */
 public class BoardPanel extends JPanel {
 
-    private static final int GRID_SIZE = 10;
+    private static final int GRID_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model so GUI and model uses same value
 
     private GameService gameService;
 
