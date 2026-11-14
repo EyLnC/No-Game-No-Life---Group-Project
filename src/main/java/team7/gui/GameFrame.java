@@ -29,63 +29,47 @@ import team7.model.Snake;
 import team7.model.TurnEvent;
 import team7.service.GameService;
 
-/**
- * Professor's original Swing GUI adapted to the new game structure.
- *
- * The visual structure is kept almost unchanged:
- * - 10x10 board;
- * - right information panel;
- * - dice control area;
- * - chat area.
- *
- * The old game arrays are replaced by GameService.
- */
+
 public class GameFrame extends JFrame {
 
     // The board always contains 100 squares.
+
     private static final int BOARD_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model
 
     // Each button represents one square from 1 to 100.
-    private final JButton[] spaces = new JButton[101];
+        private final JButton[] spaces = new JButton[101];
 
-    /*
-     * This array is used only for displaying arrows and information.
-     * The real game rules are now inside Board and GameService.
-     */
-    private final int[] boardEvents = new int[101];
+    //This array is used only for displaying arrows and information.
+        //The real game rules are now inside Board and GameService.
+
+        private final int[] boardEvents = new int[101];
 
     // Dice symbols used by the professor's original GUI.
-    private final String[] diceIcons = {
-            "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"
-    };
+        private final String[] diceIcons = {
+                "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"
+        };
 
-    /*
+        /*
      * New game logic object.
      *
      * GameFrame displays the result,
      * but GameService calculates the rules.
      */
-    private final GameService gameService;
+        private final GameService gameService;
 
-    // GUI components from the professor's version.
-    private JLabel statusLabel;
-    private JLabel diceLabel;
-    private JButton rollButton;
-    private JTextArea infoTextArea;
-    private JTextArea chatTextArea;
-    private JTextField chatInputField;
+    // GUI components
+        private JLabel statusLabel;
+        private JLabel diceLabel;
+        private JButton rollButton;
+        private JTextArea infoTextArea;
+        private JTextArea chatTextArea;
+        private JTextField chatInputField;
 
-    /**
-     * Creates the game window.
-     */
-    public GameFrame() {
+    //Creates the game window.
+        public GameFrame() {
 
         gameService = new GameService();
 
-        /*
-         * Temporary players for testing.
-         * Later these names can come from user input.
-         */
         gameService.addPlayer(
                 new Player("Player 1", "blue")
         );
@@ -101,10 +85,6 @@ public class GameFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        /*
-         * We read the snake and ladder data
-         * from the new Board class.
-         */
         setupBoardEvents();
 
         // Create the 10x10 board.
@@ -135,86 +115,64 @@ public class GameFrame extends JFrame {
 
         setLocationRelativeTo(null);
         setVisible(true);
-    }
+        }
 
-    /**
-     * Copies snake and ladder information from Board
-     * into the array used by the professor's GUI.
-     *
-     * The array is used only for visual display.
-     */
-    private void setupBoardEvents() {
+        private void setupBoardEvents() {
 
         Board board = gameService.getBoard();
 
-        /*
-         * A ladder moves a player from a lower square
-         * to a higher square.
-         */
+        //A ladder moves a player from a lower square to a higher square.
         for (Ladder ladder : board.getLadders()) {
-            boardEvents[ladder.getBottom()] =
-                    ladder.getTop();
+                boardEvents[ladder.getBottom()] =
+                ladder.getTop();
         }
 
-        /*
-         * A snake moves a player from a higher square
-         * to a lower square.
-         */
+        //A snake moves a player from a higher square to a lower square.
         for (Snake snake : board.getSnakes()) {
-            boardEvents[snake.getHead()] =
-                    snake.getTail();
+                boardEvents[snake.getHead()] =
+                snake.getTail();
         }
-    }
+        }
 
-    /**
-     * Creates the 100 buttons in the professor's zigzag order.
-     */
-    private void createBoardUI(JPanel panel) {
+    //Creates the 100 buttons in the zigzag order.
+        private void createBoardUI(JPanel panel) {
 
-        /*
-         * This method keeps the professor's original
-         * board creation structure.
-         */
         for (int row = BOARD_SIZE - 1;
-             row >= 0;
-             row--) {
-
-            if (row % 2 == 1) {
-
-                // Odd row: left to right.
-                for (int col = 0;
-                     col < BOARD_SIZE;
-                     col++) {
-
-                    int number =
-                            row * BOARD_SIZE + col + 1;
-
-                    makeBoardButton(panel, number);
+                row >= 0;
+                row--) {
+                //Odd rows are created from left to right.
+                //Even rows are created from right to left.
+                boolean leftToRight = row % 2 == 1;
+                
+                createBoardRow(panel, row, leftToRight);
                 }
-
-            } else {
-
-                // Even row: right to left.
-                for (int col = BOARD_SIZE - 1;
-                     col >= 0;
-                     col--) {
-
-                    int number =
-                            row * BOARD_SIZE + col + 1;
-
-                    makeBoardButton(panel, number);
-                }
-            }
         }
-    }
+// Create one row of the board,
+//this method calculates the starting column, ending column, and direction
+private void createBoardRow(JPanel panel, int row, boolean leftToRight){
+        int startColumn;
+        int endColumn;
+        int step;
 
-    /**
-     * Creates one board square.
-     */
-    private void makeBoardButton(
-            JPanel panel,
-            int number
-    ) {
+        if(leftToRight) {
+                startColumn = 0;
+                endColumn = BOARD_SIZE;
+                step = 1;
+        } else {
+                startColumn = BOARD_SIZE - 1;
+                endColumn = -1;
+                step = -1;
+        }
+
+        for(int col = startColumn; col != endColumn; col += step) {
+                int number = row * BOARD_SIZE + col + 1;
+                makeBoardButton(panel, number);
+        }
+}
+
+
+    //Creates one board square.
+        private void makeBoardButton(JPanel panel, int number) {
         spaces[number] =
                 new JButton(String.valueOf(number));
 
@@ -236,7 +194,7 @@ public class GameFrame extends JFrame {
          */
         if (boardEvents[number] > 0) {
 
-            if (boardEvents[number] > number) {
+                if (boardEvents[number] > number) {
 
                 // Ladder square.
                 spaces[number].setBackground(
@@ -247,7 +205,7 @@ public class GameFrame extends JFrame {
                         number + " ▲"
                 );
 
-            } else {
+                } else {
 
                 // Snake square.
                 spaces[number].setBackground(
@@ -257,23 +215,21 @@ public class GameFrame extends JFrame {
                 spaces[number].setText(
                         number + " ▼"
                 );
-            }
+                }
 
         } else {
 
             // Normal square.
-            spaces[number].setBackground(
-                    Color.WHITE
-            );
+                spaces[number].setBackground(
+                        Color.WHITE
+                );
         }
 
         panel.add(spaces[number]);
-    }
+}
 
-    /**
-     * Creates the right-side information panel.
-     */
-    private JPanel createRightInfoPanel() {
+//Creates the right-side information panel.
+        private JPanel createRightInfoPanel() {
 
         JPanel panel =
                 new JPanel(new BorderLayout());
@@ -313,61 +269,43 @@ public class GameFrame extends JFrame {
         );
 
         return panel;
-    }
-
-    /**
-     * Displays all snakes and ladders.
-     */
-    private void refreshInfoPanelText() {
-
-        StringBuilder text =
-                new StringBuilder();
-
-        text.append("=======================\n");
-        text.append(" [사다리 리스트]\n");
-        text.append("=======================\n");
-
-        for (int number = 1;
-             number <= 100;
-             number++) {
-
-            if (boardEvents[number] > number) {
-
-                text.append(
-                        String.format(
-                                " %2d번 -> %2d번 칸으로 Up ↑\n",
-                                number,
-                                boardEvents[number]
-                        )
-                );
-            }
         }
 
-        text.append("\n=======================\n");
-        text.append(" [뱀 리스트]\n");
-        text.append("=======================\n");
+//Creates the text shown in the right information panel. One loop checks every board square
+//If the destination is higher, it is a ladder
+//If the destinanion is lower, it is a snake
+        private void refreshInfoPanelText() {
+                StringBuilder ladderText = new StringBuilder();
+                StringBuilder snakeText = new StringBuilder();
 
-        for (int number = 1;
-             number <= 100;
-             number++) {
-
-            if (boardEvents[number] > 0
-                    && boardEvents[number] < number) {
-
-                text.append(
-                        String.format(
-                                " %2d번 -> %2d번 칸으로 Down ↓\n",
-                                number,
-                                boardEvents[number]
-                        )
-                );
-            }
+                //Check both snakes and ladders
+                for (int number = Board.FIRST_SQUARE; number <= Board.LAST_SQUARE; number++) {
+                int destination = boardEvents[number];
+                
+                if (destination > number) {
+                        ladderText.append(String.format("%2d번 -> %2d번 칸으로 Up ↑\n", number, destination));
+                } else if (destination > 0 && destination < number) {
+                        snakeText.append(String.format("%2d번 -> %2d번 칸으로 Down ↓\n", number, destination));
+                }
         }
 
-        infoTextArea.setText(
-                text.toString()
-        );
-    }
+                StringBuilder result = new StringBuilder();
+                appendInfoSection(result, "[사다리 리스트]", ladderText);
+                result.append("\n");
+                appendInfoSection(result, "[뱀 리스트]", snakeText);
+
+                infoTextArea.setText(result.toString());
+        }
+//Add one formatted section to the information panel
+        private void appendInfoSection(StringBuilder result, String title, StringBuilder content) {
+                result.append("=======================\n");
+                result.append(" ").append(title).append("\n");
+                result.append("=======================\n");
+
+                if (content.length() == 0) {result.append("No entries\n");
+                } else {result.append(content);}
+}
+
 
     /**
      * Creates the professor's bottom control area
