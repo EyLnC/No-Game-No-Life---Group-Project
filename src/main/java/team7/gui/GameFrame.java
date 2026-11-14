@@ -42,7 +42,7 @@ import team7.service.GameService;
 public class GameFrame extends JFrame {
 
     // The board always contains 100 squares.
-    private static final int BOARD_SIZE = 10;
+    private static final int BOARD_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model
 
     // Each button represents one square from 1 to 100.
     private final JButton[] spaces = new JButton[101];
