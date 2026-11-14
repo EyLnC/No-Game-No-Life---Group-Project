@@ -26,6 +26,7 @@ import team7.model.GameState;
 import team7.model.Ladder;
 import team7.model.Player;
 import team7.model.Snake;
+import team7.model.TurnEvent;
 import team7.service.GameService;
 
 /**
@@ -393,7 +394,7 @@ public class GameFrame extends JFrame {
         // Status message.
         statusLabel =
                 new JLabel(
-                        "Player 1's turn. Roll the dice!"
+                        gameService.getCurrentPlayer().getName() + "'s turn. Roll the dice!"
                 );
 
         statusLabel.setFont(
@@ -405,7 +406,7 @@ public class GameFrame extends JFrame {
         );
 
         statusLabel.setForeground(
-                Color.BLUE
+                getPlayerColor(gameService.getCurrentPlayer().getColor())
         );
 
         mainBottomPanel.add(
@@ -598,17 +599,17 @@ public class GameFrame extends JFrame {
                 + " -> "
                 + result.finalPosition();
 
-        if (result.eventType().equals("LADDER")) {
+        if (result.eventType() == TurnEvent.LADDER) {
             logMessage +=
                     " | 사다리를 타고 올라갔습니다!";
         }
 
-        if (result.eventType().equals("SNAKE")) {
+        if (result.eventType() == TurnEvent.SNAKE) {
             logMessage +=
                     " | 뱀을 만나 내려갔습니다!";
         }
 
-        if (result.eventType().equals("OVERSHOOT")) {
+        if (result.eventType() == TurnEvent.OVERSHOOT) {
             logMessage +=
                     " | 100을 넘어서 이동하지 못했습니다.";
         }
@@ -621,7 +622,7 @@ public class GameFrame extends JFrame {
 
             statusLabel.setText(
                     "🎉 "
-                    + result.playerName()
+                    + gameService.getWinner().getName()
                     + " wins!"
             );
 
@@ -633,11 +634,30 @@ public class GameFrame extends JFrame {
 
             appendChatLog(
                     "🎉 "
-                    + result.playerName()
+                    + gameService.getWinner().getName()
                     + " has won the game!"
             );
 
+            List<Player> ranking = gameService.getRanking();
+            for(int i = 0; i < ranking.size(); i++){
+                appendChatLog(
+                    (i+1) + ". " + ranking.get(i).getName()
+                );
+            }
+            
+
             return;
+        }
+
+        if(result.finalPosition() == Board.LAST_SQUARE){
+            int place = gameService.getRanking().size();
+
+            appendChatLog(
+                result.playerName()
+                + " finished in place "
+                + place
+                + "!"
+            );
         }
 
         /*
@@ -711,7 +731,7 @@ public class GameFrame extends JFrame {
 
         /*
          * Add player labels to their squares.
-         * This version supports up to four players.
+         * This version supports any number of players; colors are the limit
          */
         for (int number = 1;
              number <= 100;
