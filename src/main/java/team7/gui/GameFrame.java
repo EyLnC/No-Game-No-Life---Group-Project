@@ -26,13 +26,15 @@ import team7.model.GameState;
 import team7.model.Ladder;
 import team7.model.Player;
 import team7.model.Snake;
+import team7.model.TurnEvent;
 import team7.service.GameService;
 
 
 public class GameFrame extends JFrame {
 
     // The board always contains 100 squares.
-        private static final int BOARD_SIZE = 10;
+
+    private static final int BOARD_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model
 
     // Each button represents one square from 1 to 100.
         private final JButton[] spaces = new JButton[101];
@@ -330,7 +332,7 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
         // Status message.
         statusLabel =
                 new JLabel(
-                        "Player 1's turn. Roll the dice!"
+                        gameService.getCurrentPlayer().getName() + "'s turn. Roll the dice!"
                 );
 
         statusLabel.setFont(
@@ -342,7 +344,7 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
         );
 
         statusLabel.setForeground(
-                Color.BLUE
+                getPlayerColor(gameService.getCurrentPlayer().getColor())
         );
 
         mainBottomPanel.add(
@@ -535,17 +537,17 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
                 + " -> "
                 + result.finalPosition();
 
-        if (result.eventType().equals("LADDER")) {
+        if (result.eventType() == TurnEvent.LADDER) {
             logMessage +=
                     " | 사다리를 타고 올라갔습니다!";
         }
 
-        if (result.eventType().equals("SNAKE")) {
+        if (result.eventType() == TurnEvent.SNAKE) {
             logMessage +=
                     " | 뱀을 만나 내려갔습니다!";
         }
 
-        if (result.eventType().equals("OVERSHOOT")) {
+        if (result.eventType() == TurnEvent.OVERSHOOT) {
             logMessage +=
                     " | 100을 넘어서 이동하지 못했습니다.";
         }
@@ -558,7 +560,7 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
 
             statusLabel.setText(
                     "🎉 "
-                    + result.playerName()
+                    + gameService.getWinner().getName()
                     + " wins!"
             );
 
@@ -570,11 +572,30 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
 
             appendChatLog(
                     "🎉 "
-                    + result.playerName()
+                    + gameService.getWinner().getName()
                     + " has won the game!"
             );
 
+            List<Player> ranking = gameService.getRanking();
+            for(int i = 0; i < ranking.size(); i++){
+                appendChatLog(
+                    (i+1) + ". " + ranking.get(i).getName()
+                );
+            }
+            
+
             return;
+        }
+
+        if(result.finalPosition() == Board.LAST_SQUARE){
+            int place = gameService.getRanking().size();
+
+            appendChatLog(
+                result.playerName()
+                + " finished in place "
+                + place
+                + "!"
+            );
         }
 
         /*
@@ -648,7 +669,7 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
 
         /*
          * Add player labels to their squares.
-         * This version supports up to four players.
+         * This version supports any number of players; colors are the limit
          */
         for (int number = 1;
              number <= 100;
