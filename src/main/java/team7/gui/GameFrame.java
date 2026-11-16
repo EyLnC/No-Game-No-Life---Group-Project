@@ -65,6 +65,9 @@ public class GameFrame extends JFrame {
         private JTextArea chatTextArea;
         private JTextField chatInputField;
 
+        // [Module 5/8 - Eya] Connection bar + network behind the chat above.
+        private ChatPanel chatNetwork;
+
     //Creates the game window.
         public GameFrame() {
 
@@ -432,6 +435,18 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
 
         chatInputPanel(chatPanel);
 
+        // [Module 5 - Eya] Connection bar above the existing chat log.
+        chatNetwork = new ChatPanel(
+                chatTextArea,
+                chatInputField,
+                gameService.getCurrentPlayer().getName()
+        );
+
+        chatPanel.add(
+                chatNetwork,
+                BorderLayout.NORTH
+        );
+
         chatPanel.add(
                 chatScroll,
                 BorderLayout.CENTER
@@ -772,6 +787,19 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
 
         String text =
                 chatInputField.getText().trim();
+
+        /*
+         * [Module 8 - Eya] While connected, send over the network instead.
+         * Offline, this is skipped and the local chat below runs as before.
+         */
+        if (!text.isEmpty()
+                && chatNetwork != null
+                && chatNetwork.isConnected()) {
+
+            chatNetwork.send(text);
+            chatInputField.setText("");
+            return;
+        }
 
         if (!text.isEmpty()) {
 
