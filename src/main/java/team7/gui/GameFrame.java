@@ -77,6 +77,12 @@ public class GameFrame extends JFrame {
         gameService.addPlayer(
                 new Player("Player 2", "red")
         );
+        gameService.addPlayer(
+                new Player("Player 3", "green")
+        );
+        gameService.addPlayer(
+                new Player("Player 4", "yellow")
+        );
 
         gameService.startGame();
 
