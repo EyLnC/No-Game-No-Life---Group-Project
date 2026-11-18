@@ -170,64 +170,75 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
         }
 }
 
+// Part 3: Create one square and apply its appearance.
+private void makeBoardButton(JPanel panel, int number) {
+    JButton square = new JButton();
 
-    //Creates one board square.
-        private void makeBoardButton(JPanel panel, int number) {
-        spaces[number] =
-                new JButton(String.valueOf(number));
+    spaces[number] = square;
 
-        spaces[number].setFont(
-                new Font(
-                        "Arial",
-                        Font.BOLD,
-                        12
-                )
-        );
+    square.setFont(new Font("SansSerif", Font.BOLD, 12));
+    square.setForeground(new Color(45, 57, 47));
+    square.setFocusPainted(false);
 
-        spaces[number].setForeground(
-                Color.DARK_GRAY
-        );
+    // Make background colors visible on macOS.
+    square.setOpaque(true);
+    square.setContentAreaFilled(true);
 
-        /*
-         * The square color depends on whether
-         * it contains a snake or a ladder.
-         */
-        if (boardEvents[number] > 0) {
+    square.setBorder(
+            BorderFactory.createLineBorder(
+                    new Color(225, 220, 207)
+            )
+    );
 
-                if (boardEvents[number] > number) {
-
-                // Ladder square.
-                spaces[number].setBackground(
-                        new Color(220, 245, 220)
-                );
-
-                spaces[number].setText(
-                        number + " ▲"
-                );
-
-                } else {
-
-                // Snake square.
-                spaces[number].setBackground(
-                        new Color(255, 230, 200)
-                );
-
-                spaces[number].setText(
-                        number + " ▼"
-                );
-                }
-
-        } else {
-
-            // Normal square.
-                spaces[number].setBackground(
-                        Color.WHITE
-                );
-        }
-
-        panel.add(spaces[number]);
+    styleBoardSquare(number);
+    panel.add(square);
 }
 
+// Shared styling: called when creating and refreshing the board.
+private void styleBoardSquare(int number) {
+    JButton square = spaces[number];
+
+    int row = (number - 1) / BOARD_SIZE;
+    int column = (number - 1) % BOARD_SIZE;
+
+    if (row % 2 == 1) {
+        column = BOARD_SIZE - 1 - column;
+    }
+
+    // Repeat four pastel colors across the board.
+    Color[] colors = {
+            new Color(184, 200, 170), // Sage
+            new Color(245, 239, 225), // Cream
+            new Color(237, 166, 153), // Coral
+            new Color(184, 207, 218)  // Blue
+    };
+
+    square.setBackground(colors[(row + column) % colors.length]);
+    square.setForeground(new Color(45, 57, 47));
+
+    String label = String.valueOf(number);
+    String description = "Square " + number;
+
+    int destination = boardEvents[number];
+
+    if (destination > number) {
+        label += " ▲";
+        description += " — Ladder to " + destination;
+    } else if (destination > 0) {
+        label += " ▼";
+        description += " — Snake to " + destination;
+    }
+
+    if (number == Board.FIRST_SQUARE) {
+        label += " START";
+    } else if (number == Board.LAST_SQUARE) {
+        label += " FINISH";
+    }
+
+    square.setText(label);
+    square.setToolTipText(description);
+}
+    
 //Creates the right-side information panel.
         private JPanel createRightInfoPanel() {
 
@@ -622,118 +633,79 @@ private void createBoardRow(JPanel panel, int row, boolean leftToRight){
      * Synchronizes the buttons with the current positions
      * of all players.
      */
-    private void updatePlayerUI() {
+    // Part 7: Read player positions and update the board display.
+private void updatePlayerUI() {
+    // Clear old player labels and restore the pastel squares.
+    for (int number = Board.FIRST_SQUARE;
+         number <= Board.LAST_SQUARE;
+         number++) {
 
-        /*
-         * First restore every square
-         * to its original board appearance.
-         */
-        for (int number = 1;
-             number <= 100;
-             number++) {
+        styleBoardSquare(number);
+    }
 
-            if (boardEvents[number] > 0) {
+    List<Player> players = gameService.getPlayers();
 
-                if (boardEvents[number] > number) {
-                    spaces[number].setBackground(
-                            new Color(220, 245, 220)
-                    );
+    for (int number = Board.FIRST_SQUARE;
+         number <= Board.LAST_SQUARE;
+         number++) {
 
-                    spaces[number].setText(
-                            number + " ▲"
-                    );
+        StringBuilder labels = new StringBuilder();
+        StringBuilder names = new StringBuilder();
 
-                } else {
-                    spaces[number].setBackground(
-                            new Color(255, 230, 200)
-                    );
+        int playerCount = 0;
+        Player singlePlayer = null;
 
-                    spaces[number].setText(
-                            number + " ▼"
-                    );
+        for (int index = 0; index < players.size(); index++) {
+            Player player = players.get(index);
+
+            if (player.getPosition() == number) {
+                if (playerCount > 0) {
+                    labels.append(", ");
+                    names.append(", ");
                 }
 
-            } else {
-                spaces[number].setBackground(
-                        Color.WHITE
-                );
+                labels.append("P").append(index + 1);
+                names.append(player.getName());
 
-                spaces[number].setText(
-                        String.valueOf(number)
-                );
+                singlePlayer = player;
+                playerCount++;
             }
         }
 
-        List<Player> players =
-                gameService.getPlayers();
+        if (playerCount == 0) {
+            continue;
+        }
 
-        /*
-         * Add player labels to their squares.
-         * This version supports any number of players; colors are the limit
-         */
-        for (int number = 1;
-             number <= 100;
-             number++) {
+        JButton square = spaces[number];
 
-            StringBuilder playersOnSquare =
-                    new StringBuilder();
+        // Keep the square number and snake/ladder marker visible.
+        String originalLabel = square.getText();
 
-            int playerCount = 0;
-            Player singlePlayer = null;
+        square.setText(
+                "<html><center>"
+                        + originalLabel
+                        + "<br><b>"
+                        + labels
+                        + "</b></center></html>"
+        );
 
-            for (int index = 0;
-                 index < players.size();
-                 index++) {
+        square.setToolTipText(
+                square.getToolTipText()
+                        + " — Players: "
+                        + names
+        );
 
-                Player player =
-                        players.get(index);
-
-                if (player.getPosition() == number) {
-
-                    if (playerCount > 0) {
-                        playersOnSquare.append(", ");
-                    }
-
-                    playersOnSquare.append(
-                            "P" + (index + 1)
-                    );
-
-                    playerCount++;
-                    singlePlayer = player;
-                }
-            }
-
-            if (playerCount == 1) {
-
-                spaces[number].setBackground(
-                        getPlayerColor(
-                                singlePlayer.getColor()
-                        )
-                );
-
-                spaces[number].setText(
-                        number
-                        + " ["
-                        + playersOnSquare
-                        + "]"
-                );
-
-            } else if (playerCount > 1) {
-
-                // Purple means that players share one square.
-                spaces[number].setBackground(
-                        new Color(180, 150, 255)
-                );
-
-                spaces[number].setText(
-                        number
-                        + " ["
-                        + playersOnSquare
-                        + "]"
-                );
-            }
+        if (playerCount == 1) {
+            square.setBackground(
+                    getPlayerColor(singlePlayer.getColor())
+            );
+        } else {
+            // A shared square displays every player's label.
+            square.setBackground(new Color(210, 190, 225));
         }
     }
+}
+
 
     /**
      * Converts a player's color name into a Color object.
