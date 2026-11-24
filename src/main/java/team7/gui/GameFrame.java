@@ -3,793 +3,218 @@ package team7.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.util.List;
 
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
+import javax.swing.BoxLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
 
 import team7.model.Board;
 import team7.model.GameState;
-import team7.model.Ladder;
 import team7.model.Player;
-import team7.model.Snake;
 import team7.model.TurnEvent;
 import team7.service.GameService;
 
-
+/**
+ * Builds the window. GameService remains responsible for all game rules.
+ */
 public class GameFrame extends JFrame {
 
-    // The board always contains 100 squares.
+    private static final Color PAPER = new Color(249, 246, 234);
+    private static final Color INK = new Color(48, 65, 54);
+    private static final Color LINE = new Color(215, 216, 199);
+    private final GameService gameService;
+    private final BoardPanel boardPanel;
+    private final JPanel playerList = new JPanel();
+    private final JTextArea activity = new JTextArea(4, 20);
+    private final ChatPanel chatPanel;
+    private final ControlPanel controlPanel;
 
-    private static final int BOARD_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model
-
-    // Each button represents one square from 1 to 100.
-        private final JButton[] spaces = new JButton[101];
-
-    //This array is used only for displaying arrows and information.
-        //The real game rules are now inside Board and GameService.
-
-        private final int[] boardEvents = new int[101];
-
-    // Dice symbols used by the professor's original GUI.
-        private final String[] diceIcons = {
-                "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"
-        };
-
-        /*
-     * New game logic object.
-     *
-     * GameFrame displays the result,
-     * but GameService calculates the rules.
-     */
-        private final GameService gameService;
-
-    // GUI components
-        private JLabel statusLabel;
-        private JLabel diceLabel;
-        private JButton rollButton;
-        private JTextArea infoTextArea;
-        private JTextArea chatTextArea;
-        private JTextField chatInputField;
-
-    //Creates the game window.
-        public GameFrame() {
-
+    public GameFrame() {
         gameService = new GameService();
-
-        gameService.addPlayer(
-                new Player("Player 1", "blue")
-        );
-
-        gameService.addPlayer(
-                new Player("Player 2", "red")
-        );
-        gameService.addPlayer(
-                new Player("Player 3", "green")
-        );
-        gameService.addPlayer(
-                new Player("Player 4", "yellow")
-        );
-
+        gameService.addPlayer(new Player("Player 1", "blue"));
+        gameService.addPlayer(new Player("Player 2", "red"));
+        gameService.addPlayer(new Player("Player 3", "green"));
+        gameService.addPlayer(new Player("Player 4", "yellow"));
         gameService.startGame();
+        boardPanel = new BoardPanel(gameService);
+        chatPanel = new ChatPanel(this::executeSendMessage);
+        controlPanel = new ControlPanel(this::handleDiceRoll);
+        chatPanel.appendMessage("Local chat · shared game window");
 
-        setTitle("[Team7] 뱀과 사다리 보드게임");
-        setSize(1100, 900);
+        setTitle("Team 7 · Snakes & Ladders");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLayout(new BorderLayout());
+        setMinimumSize(new Dimension(940, 720));
+        JPanel content = new JPanel(new BorderLayout(16, 12));
+        content.setBackground(PAPER);
+        content.setBorder(new EmptyBorder(16, 18, 16, 18));
+        setContentPane(content);
 
-        setupBoardEvents();
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+        header.add(label("Snakes & Ladders", 25, true), BorderLayout.WEST);
+        header.add(label("TEAM 7   /   BOARD GAME", 12, false), BorderLayout.EAST);
+        content.add(header, BorderLayout.NORTH);
 
-        // Create the 10x10 board.
-        JPanel boardPanel =
-                new JPanel(new GridLayout(
-                        BOARD_SIZE,
-                        BOARD_SIZE
-                ));
+        JPanel boardArea = new JPanel(new BorderLayout(0, 7));
+        boardArea.setOpaque(false);
+        boardArea.add(label("THE BOARD     ·     Red ring marks the current turn", 12, false), BorderLayout.NORTH);
+        boardArea.add(boardPanel, BorderLayout.CENTER);
+        boardArea.add(controlPanel, BorderLayout.SOUTH);
+        content.add(boardArea, BorderLayout.CENTER);
 
-        createBoardUI(boardPanel);
-
-        add(boardPanel, BorderLayout.CENTER);
-
-        // Create the right information panel.
-        JPanel rightPanel =
-                createRightInfoPanel();
-
-        add(rightPanel, BorderLayout.EAST);
-
-        // Create the bottom dice and chat panel.
-        JPanel bottomPanel =
-                createBottomControlPanel();
-
-        add(bottomPanel, BorderLayout.SOUTH);
-
-        // Display players at their initial positions.
+        JPanel sidebar = new JPanel(new BorderLayout(0, 12));
+        sidebar.setOpaque(false);
+        sidebar.setPreferredSize(new Dimension(280, 600));
+        JPanel playersAndNotes = new JPanel(new BorderLayout(0, 12));
+        playersAndNotes.setOpaque(false);
+        playersAndNotes.add(createPlayerPanel(), BorderLayout.NORTH);
+        playersAndNotes.add(createActivityPanel(), BorderLayout.CENTER);
+        sidebar.add(playersAndNotes, BorderLayout.NORTH);
+        sidebar.add(chatPanel, BorderLayout.CENTER);
+        content.add(sidebar, BorderLayout.EAST);
         updatePlayerUI();
-
+        setSize(1080, 790);
         setLocationRelativeTo(null);
         setVisible(true);
-        }
-
-        private void setupBoardEvents() {
-
-        Board board = gameService.getBoard();
-
-        //A ladder moves a player from a lower square to a higher square.
-        for (Ladder ladder : board.getLadders()) {
-                boardEvents[ladder.getBottom()] =
-                ladder.getTop();
-        }
-
-        //A snake moves a player from a higher square to a lower square.
-        for (Snake snake : board.getSnakes()) {
-                boardEvents[snake.getHead()] =
-                snake.getTail();
-        }
-        }
-
-    //Creates the 100 buttons in the zigzag order.
-        private void createBoardUI(JPanel panel) {
-
-        for (int row = BOARD_SIZE - 1;
-                row >= 0;
-                row--) {
-                //Odd rows are created from left to right.
-                //Even rows are created from right to left.
-                boolean leftToRight = row % 2 == 1;
-                
-                createBoardRow(panel, row, leftToRight);
-                }
-        }
-// Create one row of the board,
-//this method calculates the starting column, ending column, and direction
-private void createBoardRow(JPanel panel, int row, boolean leftToRight){
-        int startColumn;
-        int endColumn;
-        int step;
-
-        if(leftToRight) {
-                startColumn = 0;
-                endColumn = BOARD_SIZE;
-                step = 1;
-        } else {
-                startColumn = BOARD_SIZE - 1;
-                endColumn = -1;
-                step = -1;
-        }
-
-        for(int col = startColumn; col != endColumn; col += step) {
-                int number = row * BOARD_SIZE + col + 1;
-                makeBoardButton(panel, number);
-        }
-}
-
-// Part 3: Create one square and apply its appearance.
-private void makeBoardButton(JPanel panel, int number) {
-    JButton square = new JButton();
-
-    spaces[number] = square;
-
-    square.setFont(new Font("SansSerif", Font.BOLD, 12));
-    square.setForeground(new Color(45, 57, 47));
-    square.setFocusPainted(false);
-
-    // Make background colors visible on macOS.
-    square.setOpaque(true);
-    square.setContentAreaFilled(true);
-
-    square.setBorder(
-            BorderFactory.createLineBorder(
-                    new Color(225, 220, 207)
-            )
-    );
-
-    styleBoardSquare(number);
-    panel.add(square);
-}
-
-// Shared styling: called when creating and refreshing the board.
-private void styleBoardSquare(int number) {
-    JButton square = spaces[number];
-
-    int row = (number - 1) / BOARD_SIZE;
-    int column = (number - 1) % BOARD_SIZE;
-
-    if (row % 2 == 1) {
-        column = BOARD_SIZE - 1 - column;
     }
 
-    // Repeat four pastel colors across the board.
-    Color[] colors = {
-            new Color(184, 200, 170), // Sage
-            new Color(245, 239, 225), // Cream
-            new Color(237, 166, 153), // Coral
-            new Color(184, 207, 218)  // Blue
-    };
-
-    square.setBackground(colors[(row + column) % colors.length]);
-    square.setForeground(new Color(45, 57, 47));
-
-    String label = String.valueOf(number);
-    String description = "Square " + number;
-
-    int destination = boardEvents[number];
-
-    if (destination > number) {
-        label += " ▲";
-        description += " — Ladder to " + destination;
-    } else if (destination > 0) {
-        label += " ▼";
-        description += " — Snake to " + destination;
-    }
-
-    if (number == Board.FIRST_SQUARE) {
-        label += " START";
-    } else if (number == Board.LAST_SQUARE) {
-        label += " FINISH";
-    }
-
-    square.setText(label);
-    square.setToolTipText(description);
-}
-    
-//Creates the right-side information panel.
-        private JPanel createRightInfoPanel() {
-
-        JPanel panel =
-                new JPanel(new BorderLayout());
-
-        panel.setBorder(
-                BorderFactory.createTitledBorder(
-                        " 뱀▼ & 사다리▲ 위치 안내"
-                )
-        );
-
-        panel.setPreferredSize(
-                new Dimension(280, 0)
-        );
-
-        infoTextArea = new JTextArea();
-        infoTextArea.setEditable(false);
-        infoTextArea.setFont(
-                new Font(
-                        "맑은 고딕",
-                        Font.PLAIN,
-                        15
-                )
-        );
-
-        infoTextArea.setBackground(
-                new Color(250, 250, 250)
-        );
-
-        refreshInfoPanelText();
-
-        JScrollPane scrollPane =
-                new JScrollPane(infoTextArea);
-
-        panel.add(
-                scrollPane,
-                BorderLayout.CENTER
-        );
-
+    private JPanel createPlayerPanel() {
+        JPanel panel = card("Players");
+        playerList.setOpaque(false);
+        playerList.setLayout(new BoxLayout(playerList, BoxLayout.Y_AXIS));
+        panel.add(playerList, BorderLayout.CENTER);
         return panel;
-        }
-
-//Creates the text shown in the right information panel. One loop checks every board square
-//If the destination is higher, it is a ladder
-//If the destinanion is lower, it is a snake
-        private void refreshInfoPanelText() {
-                StringBuilder ladderText = new StringBuilder();
-                StringBuilder snakeText = new StringBuilder();
-
-                //Check both snakes and ladders
-                for (int number = Board.FIRST_SQUARE; number <= Board.LAST_SQUARE; number++) {
-                int destination = boardEvents[number];
-                
-                if (destination > number) {
-                        ladderText.append(String.format("%2d번 -> %2d번 칸으로 Up ↑\n", number, destination));
-                } else if (destination > 0 && destination < number) {
-                        snakeText.append(String.format("%2d번 -> %2d번 칸으로 Down ↓\n", number, destination));
-                }
-        }
-
-                StringBuilder result = new StringBuilder();
-                appendInfoSection(result, "[사다리 리스트]", ladderText);
-                result.append("\n");
-                appendInfoSection(result, "[뱀 리스트]", snakeText);
-
-                infoTextArea.setText(result.toString());
-        }
-//Add one formatted section to the information panel
-        private void appendInfoSection(StringBuilder result, String title, StringBuilder content) {
-                result.append("=======================\n");
-                result.append(" ").append(title).append("\n");
-                result.append("=======================\n");
-
-                if (content.length() == 0) {result.append("No entries\n");
-                } else {result.append(content);}
-}
-
-
-    /**
-     * Creates the professor's bottom control area
-     * and the local chat window.
-     */
-    private JPanel createBottomControlPanel() {
-
-        JPanel mainBottomPanel =
-                new JPanel(new BorderLayout());
-
-        mainBottomPanel.setBorder(
-                BorderFactory.createEmptyBorder(
-                        10,
-                        20,
-                        10,
-                        20
-                )
-        );
-
-        mainBottomPanel.setBackground(
-                new Color(245, 245, 245)
-        );
-
-        // Status message.
-        statusLabel =
-                new JLabel(
-                        gameService.getCurrentPlayer().getName() + "'s turn. Roll the dice!"
-                );
-
-        statusLabel.setFont(
-                new Font(
-                        "맑은 고딕",
-                        Font.BOLD,
-                        15
-                )
-        );
-
-        statusLabel.setForeground(
-                getPlayerColor(gameService.getCurrentPlayer().getColor())
-        );
-
-        mainBottomPanel.add(
-                statusLabel,
-                BorderLayout.NORTH
-        );
-
-        // Dice area.
-        JPanel diceControlPanel =
-                new JPanel(
-                        new FlowLayout(
-                                FlowLayout.CENTER,
-                                20,
-                                5
-                        )
-                );
-
-        diceControlPanel.setOpaque(false);
-
-        diceLabel =
-                new JLabel(
-                        "🎲",
-                        SwingConstants.CENTER
-                );
-
-        diceLabel.setFont(
-                new Font(
-                        "Segoe UI Symbol",
-                        Font.PLAIN,
-                        55
-                )
-        );
-
-        rollButton =
-                new JButton("주사위 굴리기");
-
-        rollButton.setFont(
-                new Font(
-                        "맑은 고딕",
-                        Font.BOLD,
-                        16
-                )
-        );
-
-        rollButton.setPreferredSize(
-                new Dimension(140, 45)
-        );
-
-        /*
-         * The professor's button remains.
-         * Only the method called by the button is changed.
-         */
-        rollButton.addActionListener(
-                event -> handleDiceRoll()
-        );
-
-        diceControlPanel.add(diceLabel);
-        diceControlPanel.add(rollButton);
-
-        mainBottomPanel.add(
-                diceControlPanel,
-                BorderLayout.CENTER
-        );
-
-        // Chat panel.
-        JPanel chatPanel =
-                new JPanel(new BorderLayout());
-
-        chatPanel.setBorder(
-                BorderFactory.createTitledBorder(
-                        ">>> 실시간 채팅창 <<<"
-                )
-        );
-
-        chatPanel.setPreferredSize(
-                new Dimension(0, 150)
-        );
-
-        chatTextArea = new JTextArea();
-        chatTextArea.setEditable(false);
-        chatTextArea.setBackground(Color.WHITE);
-
-        JScrollPane chatScroll =
-                new JScrollPane(chatTextArea);
-
-        chatInputPanel(chatPanel);
-
-        chatPanel.add(
-                chatScroll,
-                BorderLayout.CENTER
-        );
-
-        mainBottomPanel.add(
-                chatPanel,
-                BorderLayout.SOUTH
-        );
-
-        return mainBottomPanel;
     }
 
-    /**
-     * Creates the chat input field and send button.
-     */
-    private void chatInputPanel(JPanel chatPanel) {
-
-        chatInputField =
-                new JTextField();
-
-        JButton sendButton =
-                new JButton("전송");
-
-        JPanel inputPanel =
-                new JPanel(new BorderLayout());
-
-        ActionListener sendListener =
-                new ActionListener() {
-
-                    @Override
-                    public void actionPerformed(
-                            ActionEvent event
-                    ) {
-                        executeSendMessage();
-                    }
-                };
-
-        chatInputField.addActionListener(
-                sendListener
-        );
-
-        sendButton.addActionListener(
-                sendListener
-        );
-
-        inputPanel.add(
-                chatInputField,
-                BorderLayout.CENTER
-        );
-
-        inputPanel.add(
-                sendButton,
-                BorderLayout.EAST
-        );
-
-        chatPanel.add(
-                inputPanel,
-                BorderLayout.SOUTH
-        );
+    private JPanel createActivityPanel() {
+        JPanel panel = card("Last moves");
+        configureText(activity);
+        JScrollPane scroll = new JScrollPane(activity);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        panel.add(scroll, BorderLayout.CENTER);
+        return panel;
     }
 
-    /**
-     * Executes one complete turn.
-     *
-     * The old professor code calculated:
-     * - dice value;
-     * - new position;
-     * - snake and ladder events;
-     * - winner.
-     *
-     * Now GameService performs these rules.
-     * GameFrame only displays the result.
-     */
-    private void handleDiceRoll() {
-
-        if (gameService.getState()
-                != GameState.PLAYING) {
-            return;
-        }
-
-        GameService.TurnResult result =
-                gameService.playTurn();
-
-        /*
-         * Update the dice symbol.
-         */
-        diceLabel.setText(
-                diceIcons[result.diceValue() - 1]
-        );
-
-        /*
-         * Update all board buttons.
-         */
-        updatePlayerUI();
-
-        String logMessage =
-                result.playerName()
-                + " rolled "
-                + result.diceValue()
-                + " : "
-                + result.oldPosition()
-                + " -> "
-                + result.finalPosition();
-
-        if (result.eventType() == TurnEvent.LADDER) {
-            logMessage +=
-                    " | 사다리를 타고 올라갔습니다!";
-        }
-
-        if (result.eventType() == TurnEvent.SNAKE) {
-            logMessage +=
-                    " | 뱀을 만나 내려갔습니다!";
-        }
-
-        if (result.eventType() == TurnEvent.OVERSHOOT) {
-            logMessage +=
-                    " | 100을 넘어서 이동하지 못했습니다.";
-        }
-
-        /*
-         * Check the victory condition.
-         */
-        if (result.gameState()
-                == GameState.FINISHED) {
-
-            statusLabel.setText(
-                    "🎉 "
-                    + gameService.getWinner().getName()
-                    + " wins!"
-            );
-
-            statusLabel.setForeground(
-                    Color.RED
-            );
-
-            rollButton.setEnabled(false);
-
-            appendChatLog(
-                    "🎉 "
-                    + gameService.getWinner().getName()
-                    + " has won the game!"
-            );
-
-            List<Player> ranking = gameService.getRanking();
-            for(int i = 0; i < ranking.size(); i++){
-                appendChatLog(
-                    (i+1) + ". " + ranking.get(i).getName()
-                );
-            }
-            
-
-            return;
-        }
-
-        if(result.finalPosition() == Board.LAST_SQUARE){
-            int place = gameService.getRanking().size();
-
-            appendChatLog(
-                result.playerName()
-                + " finished in place "
-                + place
-                + "!"
-            );
-        }
-
-        /*
-         * GameService has already moved
-         * to the next player's turn.
-         */
-        Player nextPlayer =
-                gameService.getCurrentPlayer();
-
-        statusLabel.setText(
-                logMessage
-                + " | Next: "
-                + nextPlayer.getName()
-        );
-
-        statusLabel.setForeground(
-                getPlayerColor(
-                        nextPlayer.getColor()
-                )
-        );
-    }
-
-    /**
-     * Synchronizes the buttons with the current positions
-     * of all players.
-     */
-    // Part 7: Read player positions and update the board display.
-private void updatePlayerUI() {
-    // Clear old player labels and restore the pastel squares.
-    for (int number = Board.FIRST_SQUARE;
-         number <= Board.LAST_SQUARE;
-         number++) {
-
-        styleBoardSquare(number);
-    }
-
-    List<Player> players = gameService.getPlayers();
-
-    for (int number = Board.FIRST_SQUARE;
-         number <= Board.LAST_SQUARE;
-         number++) {
-
-        StringBuilder labels = new StringBuilder();
-        StringBuilder names = new StringBuilder();
-
-        int playerCount = 0;
-        Player singlePlayer = null;
-
+    // Part 7 now refreshes the painted board and the player sidebar together.
+    private void updatePlayerUI() {
+        boardPanel.repaint();
+        playerList.removeAll();
+        Player current = gameService.getCurrentPlayer();
+        List<Player> ranking = gameService.getRanking();
+        List<Player> players = gameService.getPlayers();
         for (int index = 0; index < players.size(); index++) {
             Player player = players.get(index);
+            boolean active = player == current && gameService.getState() == GameState.PLAYING;
+            JPanel row = new JPanel(new BorderLayout(8, 4));
+            row.setBackground(active ? new Color(231, 237, 218) : PAPER);
+            row.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, LINE), new EmptyBorder(7, 6, 7, 6)));
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
+            JLabel name = label("P" + (index + 1) + "  " + player.getName(), 14, true);
+            name.setForeground(BoardPanel.playerColor(player.getColor()));
+            row.add(name, BorderLayout.NORTH);
+            JProgressBar progress = new JProgressBar(0, Board.LAST_SQUARE);
+            progress.setValue(player.getPosition());
+            progress.setForeground(BoardPanel.playerColor(player.getColor()));
+            progress.setBackground(new Color(225, 229, 215));
+            progress.setPreferredSize(new Dimension(100, 5));
+            progress.setUI(new javax.swing.plaf.basic.BasicProgressBarUI());
+            progress.setBorderPainted(false);
+            row.add(progress, BorderLayout.CENTER);
+            String detail = "Square " + player.getPosition() + " / 100";
+            if (ranking.contains(player)) {
+                detail += " · #" + (ranking.indexOf(player) + 1); 
+            }else if (active) {
+                detail += " · Current turn";
+            }
+            row.add(label(detail, 11, false), BorderLayout.SOUTH);
+            playerList.add(row);
+        }
+        playerList.revalidate();
+        playerList.repaint();
+        if (gameService.getState() == GameState.PLAYING && current != null) {
+            controlPanel.showTurn(current.getName(), BoardPanel.playerColor(current.getColor()));
+        }
+    }
 
-            if (player.getPosition() == number) {
-                if (playerCount > 0) {
-                    labels.append(", ");
-                    names.append(", ");
-                }
-
-                labels.append("P").append(index + 1);
-                names.append(player.getName());
-
-                singlePlayer = player;
-                playerCount++;
+    private void handleDiceRoll() {
+        if (gameService.getState() != GameState.PLAYING) {
+            return;
+        }
+        GameService.TurnResult result = gameService.playTurn();
+        String message = result.playerName() + " rolled " + result.diceValue()
+                + " · " + result.oldPosition() + " → " + result.finalPosition();
+        if (result.eventType() == TurnEvent.LADDER) {
+            message += " · Ladder up";
+        }
+        if (result.eventType() == TurnEvent.SNAKE) {
+            message += " · Snake down";
+        }
+        if (result.eventType() == TurnEvent.OVERSHOOT) {
+            message += " · Exact roll needed";
+        }
+        activity.append(message + "\n");
+        activity.setCaretPosition(activity.getDocument().getLength());
+        controlPanel.showRoll(result.diceValue(), result.eventType() == TurnEvent.OVERSHOOT
+                ? "Too far. Stay on square " + result.oldPosition() + "."
+                : "Rolled " + result.diceValue() + " · square " + result.oldPosition()
+                + " → " + result.finalPosition());
+        updatePlayerUI();
+        if (result.gameState() == GameState.FINISHED) {
+            controlPanel.showWinner(gameService.getWinner().getName());
+            appendChatLog("Final ranking");
+            List<Player> ranking = gameService.getRanking();
+            for (int i = 0; i < ranking.size(); i++) {
+                appendChatLog((i + 1) + ". " + ranking.get(i).getName());
             }
         }
-
-        if (playerCount == 0) {
-            continue;
-        }
-
-        JButton square = spaces[number];
-
-        // Keep the square number and snake/ladder marker visible.
-        String originalLabel = square.getText();
-
-        square.setText(
-                "<html><center>"
-                        + originalLabel
-                        + "<br><b>"
-                        + labels
-                        + "</b></center></html>"
-        );
-
-        square.setToolTipText(
-                square.getToolTipText()
-                        + " — Players: "
-                        + names
-        );
-
-        if (playerCount == 1) {
-            square.setBackground(
-                    getPlayerColor(singlePlayer.getColor())
-            );
-        } else {
-            // A shared square displays every player's label.
-            square.setBackground(new Color(210, 190, 225));
-        }
-    }
-}
-
-
-    /**
-     * Converts a player's color name into a Color object.
-     */
-    private Color getPlayerColor(String color) {
-
-        if (color == null) {
-            return Color.GRAY;
-        }
-
-        return switch (color.toLowerCase()) {
-            case "blue" ->
-                    new Color(135, 206, 250);
-
-            case "red" ->
-                    new Color(255, 182, 193);
-
-            case "green" ->
-                    new Color(150, 210, 160);
-
-            case "yellow" ->
-                    new Color(245, 210, 100);
-
-            default ->
-                    Color.GRAY;
-        };
     }
 
-    /**
-     * Sends a local chat message.
-     *
-     * At this stage the message appears only
-     * in the current window.
-     */
-    private void executeSendMessage() {
-
-        String text =
-                chatInputField.getText().trim();
-
-        if (!text.isEmpty()) {
-
-            Player currentPlayer =
-                    gameService.getCurrentPlayer();
-
-            String sender =
-                    currentPlayer == null
-                            ? "Player"
-                            : currentPlayer.getName();
-
-            appendChatLog(
-                    "[" + sender + "]: " + text
-            );
-
-            chatInputField.setText("");
-        }
+    private void executeSendMessage(String text) {
+        Player player = gameService.getCurrentPlayer();
+        appendChatLog((player == null ? "Player" : player.getName()) + ": " + text);
     }
 
-    /**
-     * Adds a new line to the chat.
-     */
     public void appendChatLog(String message) {
-
-        chatTextArea.append(
-                message + "\n"
-        );
-
-        chatTextArea.setCaretPosition(
-                chatTextArea.getDocument().getLength()
-        );
+        chatPanel.appendMessage(message);
     }
 
-    /**
-     * Program entry point.
-     */
-    public static void main(String[] args) {
+    private static JPanel card(String title) {
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setBackground(PAPER);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(LINE), new EmptyBorder(14, 14, 14, 14)));
+        panel.add(label(title, 17, true), BorderLayout.NORTH);
+        return panel;
+    }
 
-        SwingUtilities.invokeLater(
-                () -> new GameFrame()
-        );
+    private static JLabel label(String text, int size, boolean bold) {
+        JLabel label = new JLabel(text);
+        label.setForeground(INK);
+        label.setFont(new Font("SansSerif", bold ? Font.BOLD : Font.PLAIN, size));
+        return label;
+    }
+
+    private static void configureText(JTextArea text) {
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        text.setBackground(PAPER);
+        text.setForeground(INK);
+        text.setFont(new Font("SansSerif", Font.PLAIN, 12));
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(GameFrame::new);
     }
 }
