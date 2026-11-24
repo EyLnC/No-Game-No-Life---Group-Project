@@ -1,0 +1,5 @@
+# Copy this file to application-local.properties and fill in your own values.
+# application-local.properties is in .gitignore - never commit a real password.
+db.url=jdbc:mariadb://localhost:3306/snakeladder?useUnicode=true&characterEncoding=UTF-8
+db.user=root
+db.password=CHANGE_ME
