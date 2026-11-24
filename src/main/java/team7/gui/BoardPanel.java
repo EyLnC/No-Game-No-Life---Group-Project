@@ -8,466 +8,478 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JPanel;
 
 import team7.model.Board;
+import team7.model.GameState;
 import team7.model.Ladder;
 import team7.model.Player;
 import team7.model.Snake;
 import team7.service.GameService;
 
 /**
- * Draws the 10x10 Snake and Ladder board.
- *
- * This class is responsible only for visual representation.
- * It does not move players and does not roll the dice.
- *
- * The board uses a serpentine numbering system:
- *
- * 100 99 98 ... 91
- *  81 82 83 ... 90
- *  ...
- *   1  2  3 ... 10
+ * Draws the board, snakes, ladders, and players. Positions come from
+ * GameService.
  */
 public class BoardPanel extends JPanel {
 
-    private static final int GRID_SIZE = Board.GRID_SIZE; //changed 10 to receive grid size from Board model so GUI and model uses same value
-
     private GameService gameService;
 
-    /*
-     * Four main board colors.
-     * They can be changed later in one place.
-     */
-    private static final Color RED_CELL =
-            new Color(237, 147, 136);
+    private static final Color INK = new Color(48, 65, 54);
+    private static final Color CREAM = new Color(249, 246, 234);
 
-    private static final Color BLUE_CELL =
-            new Color(184, 207, 218);
+    private static final Color[] TILES = {
+        new Color(189, 204, 168),
+        CREAM,
+        new Color(231, 158, 147),
+        new Color(179, 205, 215)
+    };
 
-    private static final Color GREEN_CELL =
-            new Color(184, 200, 138);
-
-    private static final Color YELLOW_CELL =
-            new Color(241, 217, 153);
-
-    private static final Color CREAM_CELL =
-            new Color(245, 239, 225);
+    private static final Color[] SNAKES = {
+        new Color(103, 164, 91),
+        new Color(106, 181, 199),
+        new Color(214, 181, 74),
+        new Color(166, 129, 172),
+        new Color(207, 126, 126)
+    };
 
     public BoardPanel(GameService gameService) {
         this.gameService = gameService;
 
-        setPreferredSize(new Dimension(760, 760));
-        setBackground(new Color(250, 248, 238));
+        setPreferredSize(new Dimension(700, 700));
+        setBackground(CREAM);
+        setToolTipText(
+                "Only landing on a snake's head or a ladder's base activates it."
+        );
     }
 
-    /**
-     * Allows GameFrame to replace the game after restarting.
-     */
     public void setGameService(GameService gameService) {
         this.gameService = gameService;
+        repaint();
     }
 
-    /**
-     * Swing calls this method whenever the panel must be redrawn.
-     */
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        Graphics2D g2 = (Graphics2D) graphics.create();
+        Graphics2D g = (Graphics2D) graphics.create();
 
-        g2.setRenderingHint(
+        g.setRenderingHint(
                 RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON
         );
 
-        int boardSize = Math.min(
-                getWidth(),
-                getHeight()
-        ) - 40;
+        int size = Math.min(getWidth(), getHeight()) - 36;
 
-        int cellSize = boardSize / GRID_SIZE;
-        int actualBoardSize = cellSize * GRID_SIZE;
+        if (size < Board.GRID_SIZE) {
+            g.dispose();
+            return;
+        }
 
-        int startX =
-                (getWidth() - actualBoardSize) / 2;
+        // Scale one fixed drawing area to fit the window.
+        g.translate(
+                (getWidth() - size) / 2.0,
+                (getHeight() - size) / 2.0
+        );
+        g.scale(size / 1000.0, size / 1000.0);
 
-        int startY =
-                (getHeight() - actualBoardSize) / 2;
+        // Board shadow.
+        g.setColor(new Color(177, 157, 119));
+        g.fillRoundRect(-17, -13, 1034, 1034, 20, 20);
 
-        drawCells(g2, startX, startY, cellSize);
-        drawBoardEvents(g2, startX, startY, cellSize);
-        drawPlayers(g2, startX, startY, cellSize);
+        // Pink board frame.
+        g.setColor(new Color(211, 182, 199));
+        g.fillRoundRect(-16, -19, 1032, 1032, 20, 20);
 
-        g2.dispose();
+        g.setColor(new Color(249, 229, 166));
+        g.setStroke(new BasicStroke(3));
+        g.drawRoundRect(-9, -12, 1018, 1018, 15, 15);
+
+        drawCells(g);
+        drawBoardEvents(g);
+        drawPlayers(g);
+
+        g.dispose();
     }
 
-    /**
-     * Draws all 100 squares and their numbers.
-     */
-    private void drawCells(
-            Graphics2D g2,
-            int startX,
-            int startY,
-            int cellSize
-    ) {
-        for (int square = 1; square <= 100; square++) {
-            Point topLeft =
-                    getCellTopLeft(
-                            square,
-                            startX,
-                            startY,
-                            cellSize
-                    );
+    private void drawCells(Graphics2D g) {
+        for (int square = Board.FIRST_SQUARE;
+                square <= Board.LAST_SQUARE;
+                square++) {
 
-            int rowFromBottom =
-                    (square - 1) / GRID_SIZE;
+            Point p = topLeft(square);
 
-            int columnFromLeft =
-                    (square - 1) % GRID_SIZE;
+            int row = p.y / 100;
+            int column = p.x / 100;
 
-            /*
-             * Reverse every second row.
-             * This creates the usual Snake and Ladder path.
-             */
-            if (rowFromBottom % 2 == 1) {
-                columnFromLeft =
-                        GRID_SIZE - 1 - columnFromLeft;
+            g.setColor(TILES[(row + column) % TILES.length]);
+            g.fillRect(p.x, p.y, 100, 100);
+
+            g.setColor(new Color(255, 252, 241, 170));
+            g.setStroke(new BasicStroke(1));
+            g.drawRect(p.x, p.y, 100, 100);
+
+            // Small arrows show the direction of travel.
+            g.setColor(new Color(65, 83, 61, 80));
+            g.setFont(new Font("SansSerif", Font.PLAIN, 20));
+
+            String arrow = ((square - 1) / 10) % 2 == 0
+                    ? "→"
+                    : "←";
+
+            g.drawString(arrow, p.x + 73, p.y + 87);
+
+            g.setColor(INK);
+            g.setFont(new Font("SansSerif", Font.BOLD, 16));
+            g.drawString(
+                    String.valueOf(square),
+                    p.x + 9,
+                    p.y + 21
+            );
+
+            if (square == Board.FIRST_SQUARE
+                    || square == Board.LAST_SQUARE) {
+
+                g.setStroke(new BasicStroke(2));
+                g.drawRect(p.x + 4, p.y + 4, 92, 92);
+
+                g.setFont(new Font("SansSerif", Font.BOLD, 10));
+
+                String label = square == Board.FIRST_SQUARE
+                        ? "START"
+                        : "FINISH";
+
+                g.drawString(label, p.x + 11, p.y + 86);
+            }
+        }
+    }
+
+    private void drawBoardEvents(Graphics2D g) {
+        for (Ladder ladder : gameService.getBoard().getLadders()) {
+            Point from = center(ladder.getBottom());
+            Point to = center(ladder.getTop());
+
+            double dx = to.x - from.x;
+            double dy = to.y - from.y;
+            double length = Math.hypot(dx, dy);
+
+            Graphics2D ladderGraphics
+                    = (Graphics2D) g.create();
+
+            ladderGraphics.translate(from.x, from.y);
+            ladderGraphics.rotate(Math.atan2(dy, dx));
+
+            Path2D rails = new Path2D.Double();
+
+            rails.moveTo(0, -12);
+            rails.lineTo(length, -12);
+
+            rails.moveTo(0, 12);
+            rails.lineTo(length, 12);
+
+            // Add the rungs between the two rails.
+            for (double x = 10; x < length; x += 28) {
+                rails.moveTo(x, -12);
+                rails.lineTo(x, 12);
             }
 
-            Color cellColor =
-                    getCellColor(
-                            rowFromBottom,
-                            columnFromLeft
-                    );
-
-            g2.setColor(cellColor);
-            g2.fillRect(
-                    topLeft.x,
-                    topLeft.y,
-                    cellSize,
-                    cellSize
+            ladderGraphics.setStroke(
+                    new BasicStroke(
+                            8,
+                            BasicStroke.CAP_ROUND,
+                            BasicStroke.JOIN_ROUND
+                    )
             );
+            ladderGraphics.setColor(new Color(119, 92, 63));
+            ladderGraphics.draw(rails);
 
-            g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(1));
-            g2.drawRect(
-                    topLeft.x,
-                    topLeft.y,
-                    cellSize,
-                    cellSize
+            ladderGraphics.setStroke(
+                    new BasicStroke(
+                            4,
+                            BasicStroke.CAP_ROUND,
+                            BasicStroke.JOIN_ROUND
+                    )
             );
+            ladderGraphics.setColor(new Color(196, 166, 115));
+            ladderGraphics.draw(rails);
 
-            drawSquareNumber(
-                    g2,
-                    square,
-                    topLeft,
-                    cellSize
+            ladderGraphics.dispose();
+        }
+
+        int index = 0;
+
+        for (Snake snake : gameService.getBoard().getSnakes()) {
+            drawSnake(
+                    g,
+                    center(snake.getHead()),
+                    center(snake.getTail()),
+                    SNAKES[index % SNAKES.length]
             );
+            index++;
         }
     }
 
-    /**
-     * Gives the board a four-color visual pattern.
-     *
-     * This method can be changed without touching game logic.
-     */
-    private Color getCellColor(
-            int rowFromBottom,
-            int columnFromLeft
+    private void drawSnake(
+            Graphics2D g,
+            Point head,
+            Point tail,
+            Color color
     ) {
-        int section =
-                ((rowFromBottom / 3)
-                + (columnFromLeft / 3)) % 4;
+        Graphics2D snake = (Graphics2D) g.create();
 
-        return switch (section) {
-            case 0 -> RED_CELL;
-            case 1 -> BLUE_CELL;
-            case 2 -> GREEN_CELL;
-            default -> YELLOW_CELL;
-        };
-    }
+        snake.translate(head.x, head.y);
 
-    /**
-     * Draws the square number and START/FINISH labels.
-     */
-    private void drawSquareNumber(
-            Graphics2D g2,
-            int square,
-            Point topLeft,
-            int cellSize
-    ) {
-        g2.setColor(new Color(40, 55, 55));
-        g2.setFont(
-                new Font("Arial", Font.BOLD, 16)
+        double length = head.distance(tail);
+
+        snake.rotate(
+                Math.atan2(
+                        tail.y - head.y,
+                        tail.x - head.x
+                )
         );
 
-        g2.drawString(
-                String.valueOf(square),
-                topLeft.x + 8,
-                topLeft.y + 20
+        double bend = Math.min(60, length * 0.24);
+
+        Path2D body = new Path2D.Double();
+
+        body.moveTo(0, 0);
+        body.curveTo(
+                length * 0.2, bend,
+                length * 0.3, bend,
+                length * 0.5, 0
+        );
+        body.curveTo(
+                length * 0.7, -bend,
+                length * 0.8, -bend,
+                length, 0
         );
 
-        g2.setFont(
-                new Font("Arial", Font.BOLD, 10)
-        );
-
-        if (square == Board.FIRST_SQUARE) {
-            g2.drawString(
-                    "START",
-                    topLeft.x + 8,
-                    topLeft.y + cellSize - 10
-            );
-        }
-
-        if (square == Board.LAST_SQUARE) {
-            g2.drawString(
-                    "FINISH",
-                    topLeft.x + 8,
-                    topLeft.y + cellSize - 10
-            );
-        }
-    }
-
-    /**
-     * Draws ladders and snakes over the board.
-     */
-    private void drawBoardEvents(
-            Graphics2D g2,
-            int startX,
-            int startY,
-            int cellSize
-    ) {
-        Board board = gameService.getBoard();
-
-        /*
-         * Ladders are drawn with a brown line.
-         */
-        for (Ladder ladder : board.getLadders()) {
-            drawEventLine(
-                    g2,
-                    ladder.getBottom(),
-                    ladder.getTop(),
-                    startX,
-                    startY,
-                    cellSize,
-                    new Color(145, 100, 55),
-                    8
-            );
-        }
-
-        /*
-         * Snakes are drawn with a red line.
-         */
-        for (Snake snake : board.getSnakes()) {
-            drawEventLine(
-                    g2,
-                    snake.getHead(),
-                    snake.getTail(),
-                    startX,
-                    startY,
-                    cellSize,
-                    new Color(180, 70, 80),
-                    12
-            );
-        }
-    }
-
-    /**
-     * Draws a simple line connecting two board squares.
-     */
-    private void drawEventLine(
-            Graphics2D g2,
-            int fromSquare,
-            int toSquare,
-            int startX,
-            int startY,
-            int cellSize,
-            Color color,
-            int lineWidth
-    ) {
-        Point from =
-                getCellCenter(
-                        fromSquare,
-                        startX,
-                        startY,
-                        cellSize
-                );
-
-        Point to =
-                getCellCenter(
-                        toSquare,
-                        startX,
-                        startY,
-                        cellSize
-                );
-
-        g2.setColor(color);
-        g2.setStroke(
+        // Outline.
+        snake.setColor(color.darker());
+        snake.setStroke(
                 new BasicStroke(
-                        lineWidth,
+                        23,
                         BasicStroke.CAP_ROUND,
                         BasicStroke.JOIN_ROUND
                 )
         );
+        snake.draw(body);
 
-        g2.drawLine(
-                from.x,
-                from.y,
-                to.x,
-                to.y
+        // Body.
+        snake.setColor(color);
+        snake.setStroke(
+                new BasicStroke(
+                        20,
+                        BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND
+                )
         );
+        snake.draw(body);
+
+        // Stripes.
+        snake.setColor(new Color(255, 255, 235, 135));
+        snake.setStroke(
+                new BasicStroke(
+                        18,
+                        BasicStroke.CAP_BUTT,
+                        BasicStroke.JOIN_ROUND,
+                        10,
+                        new float[]{5, 19},
+                        0
+                )
+        );
+        snake.draw(body);
+
+        // The head stays on the square that triggers the snake.
+        snake.setColor(color);
+        snake.fillOval(-19, -16, 38, 32);
+
+        snake.setColor(CREAM);
+        snake.fillOval(-13, -11, 11, 12);
+        snake.fillOval(1, -11, 11, 12);
+
+        snake.setColor(INK);
+        snake.fillOval(-10, -8, 5, 6);
+        snake.fillOval(4, -8, 5, 6);
+
+        snake.setColor(new Color(183, 80, 86));
+        snake.setStroke(new BasicStroke(2));
+        snake.drawLine(-17, 3, -29, 4);
+        snake.drawLine(-29, 4, -34, 0);
+        snake.drawLine(-29, 4, -34, 8);
+
+        snake.dispose();
     }
 
-    /**
-     * Draws all players on their current squares.
-     */
-    private void drawPlayers(
-            Graphics2D g2,
-            int startX,
-            int startY,
-            int cellSize
-    ) {
-        List<Player> players =
-                gameService.getPlayers();
+    private void drawPlayers(Graphics2D g) {
+        List<Player> players = gameService.getPlayers();
+        Player active = gameService.getCurrentPlayer();
 
-        for (int index = 0; index < players.size(); index++) {
-            Player player = players.get(index);
+        for (Player player : players) {
+            int count = 0;
+            int slot = 0;
 
-            Point center =
-                    getCellCenter(
-                            player.getPosition(),
-                            startX,
-                            startY,
-                            cellSize
-                    );
+            // Find how many players share this square.
+            for (Player other : players) {
+                if (other.getPosition() == player.getPosition()) {
+                    if (other == player) {
+                        slot = count;
+                    }
+                    count++;
+                }
+            }
 
-            /*
-             * If players are on the same square,
-             * move their tokens slightly apart.
-             */
-            int offsetX = (index % 2) * 20 - 10;
-            int offsetY = (index / 2) * 20 - 10;
+            Point p = center(player.getPosition());
 
-            int tokenSize = 28;
+            int x = p.x;
+            int y = p.y + 5;
+            int size = count > 1 ? 37 : 52;
 
-            int tokenX =
-                    center.x - tokenSize / 2 + offsetX;
+            // Arrange up to four players inside one square.
+            if (count > 1) {
+                x += slot % 2 == 0 ? -22 : 22;
+                y += slot / 2 == 0 ? -17 : 21;
+            }
 
-            int tokenY =
-                    center.y - tokenSize / 2 + offsetY;
+            boolean current
+                    = player == active
+                    && gameService.getState() == GameState.PLAYING;
 
-            g2.setColor(
-                    getPlayerColor(player.getColor())
+            if (current) {
+                g.setColor(CREAM);
+                g.fillOval(
+                        x - size / 2 - 7,
+                        y - size / 2 - 7,
+                        size + 14,
+                        size + 14
+                );
+
+                g.setColor(new Color(161, 47, 62));
+                g.setStroke(new BasicStroke(3));
+                g.drawOval(
+                        x - size / 2 - 6,
+                        y - size / 2 - 6,
+                        size + 12,
+                        size + 12
+                );
+            }
+
+            drawPawn(
+                    g,
+                    x,
+                    y,
+                    size,
+                    playerColor(player.getColor())
             );
 
-            g2.fillOval(
-                    tokenX,
-                    tokenY,
-                    tokenSize,
-                    tokenSize
-            );
+            g.setFont(new Font("SansSerif", Font.BOLD, 12));
+            g.setColor(INK);
 
-            g2.setColor(Color.DARK_GRAY);
-            g2.setStroke(new BasicStroke(2));
+            String tag = "P" + (players.indexOf(player) + 1);
 
-            g2.drawOval(
-                    tokenX,
-                    tokenY,
-                    tokenSize,
-                    tokenSize
-            );
-
-            g2.setColor(Color.WHITE);
-            g2.setFont(
-                    new Font("Arial", Font.BOLD, 12)
-            );
-
-            String firstLetter =
-                    player.getName()
-                            .substring(0, 1)
-                            .toUpperCase();
-
-            g2.drawString(
-                    firstLetter,
-                    tokenX + 9,
-                    tokenY + 19
+            g.drawString(
+                    tag,
+                    x - g.getFontMetrics().stringWidth(tag) / 2,
+                    y + size / 2 + 13
             );
         }
     }
 
-    /**
-     * Converts a player's color name into a real Color object.
-     */
-    private Color getPlayerColor(String color) {
+    // Used by both the board and the player sidebar.
+    static Color playerColor(String color) {
         if (color == null) {
             return Color.GRAY;
         }
 
-        return switch (color.toLowerCase()) {
-            case "red" -> new Color(220, 75, 75);
-            case "blue" -> new Color(75, 145, 220);
-            case "green" -> new Color(75, 170, 110);
-            case "yellow" -> new Color(230, 180, 55);
-            default -> Color.GRAY;
+        return switch (color.toLowerCase(Locale.ROOT)) {
+            case "red" ->
+                new Color(194, 75, 83);
+            case "blue" ->
+                new Color(83, 139, 186);
+            case "green" ->
+                new Color(99, 151, 112);
+            case "yellow" ->
+                new Color(197, 157, 57);
+            default ->
+                Color.GRAY;
         };
     }
 
-    /**
-     * Returns the top-left coordinate of a board square.
-     */
-    private Point getCellTopLeft(
-            int square,
-            int startX,
-            int startY,
-            int cellSize
+    static void drawPawn(
+            Graphics2D g,
+            int x,
+            int y,
+            int size,
+            Color color
     ) {
-        int rowFromBottom =
-                (square - 1) / GRID_SIZE;
+        Graphics2D pawn = (Graphics2D) g.create();
 
-        int column =
-                (square - 1) % GRID_SIZE;
+        pawn.translate(
+                x - size / 2.0,
+                y - size / 2.0
+        );
+        pawn.scale(size / 50.0, size / 50.0);
 
-        if (rowFromBottom % 2 == 1) {
-            column =
-                    GRID_SIZE - 1 - column;
-        }
+        pawn.setColor(new Color(37, 49, 39, 40));
+        pawn.fillOval(4, 43, 43, 7);
 
-        int rowFromTop =
-                GRID_SIZE - 1 - rowFromBottom;
+        Path2D figure = new Path2D.Double();
 
-        int x =
-                startX + column * cellSize;
+        figure.moveTo(19, 19);
+        figure.curveTo(7, 22, 0, 32, 6, 35);
+        figure.lineTo(16, 29);
+        figure.lineTo(11, 44);
+        figure.quadTo(13, 51, 19, 46);
+        figure.lineTo(25, 35);
+        figure.lineTo(32, 47);
+        figure.quadTo(38, 51, 40, 44);
+        figure.lineTo(34, 29);
+        figure.lineTo(44, 35);
+        figure.quadTo(52, 31, 32, 19);
+        figure.closePath();
 
-        int y =
-                startY + rowFromTop * cellSize;
+        pawn.setColor(color.darker());
+        pawn.setStroke(new BasicStroke(2));
+        pawn.draw(figure);
 
-        return new Point(x, y);
+        pawn.setColor(color);
+        pawn.fill(figure);
+        pawn.fillOval(15, 1, 21, 22);
+
+        pawn.setColor(color.darker());
+        pawn.drawOval(15, 1, 21, 22);
+
+        pawn.setColor(new Color(255, 255, 255, 95));
+        pawn.drawArc(18, 4, 13, 14, 70, 95);
+
+        pawn.dispose();
     }
 
-    /**
-     * Returns the center coordinate of a board square.
-     */
-    private Point getCellCenter(
-            int square,
-            int startX,
-            int startY,
-            int cellSize
-    ) {
-        Point topLeft =
-                getCellTopLeft(
-                        square,
-                        startX,
-                        startY,
-                        cellSize
-                );
+    // Converts a square number into its top-left drawing coordinate.
+    private Point topLeft(int square) {
+        int row = (square - 1) / Board.GRID_SIZE;
+        int column = (square - 1) % Board.GRID_SIZE;
+
+        if (row % 2 == 1) {
+            column = Board.GRID_SIZE - 1 - column;
+        }
 
         return new Point(
-                topLeft.x + cellSize / 2,
-                topLeft.y + cellSize / 2
+                column * 100,
+                (Board.GRID_SIZE - 1 - row) * 100
+        );
+    }
+
+    private Point center(int square) {
+        Point p = topLeft(square);
+
+        return new Point(
+                p.x + 50,
+                p.y + 50
         );
     }
 }
