@@ -2,9 +2,13 @@ package team7.service;
 
 import java.util.Random;
 
+/* Can be expanded/changed:
+dice 1-6 changes to another dice size
+*/
+
 //Generate dice values
 public class DiceService {
-    //Let's randomly generate values from 1 to 6
+    //randomly generate values from 1 to 6
     private final Random random;
 
     //Create a dice service

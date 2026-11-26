@@ -5,10 +5,14 @@ import team7.model.Ladder;
 import team7.model.Snake;
 import team7.model.TurnEvent;
 
+/* Can be expanded/changed:
+check of event square type and event type
+*/
+
 //Checks what happens in the game
 //when a player lands on a square
 public class BoardEventService {
-//Let's check if the player landed on a snake or ladder
+//check if the player landed on a snake or ladder
     public EventResult resolve(Board board, int position) {
 
         // Board calculates the final destination
@@ -31,11 +35,11 @@ public class BoardEventService {
                 return new EventResult(destination, TurnEvent.SNAKE);
             }
         }
-        //For the safety
+        //For error catching if Board has bugs
         throw new IllegalStateException("Position changed but no snake or ladder starts at " + position); 
     }
 
-    //Let's create an object that will be the result of board event check
+    //create an object that will be the result of board event check: new position, reason
     public record EventResult(int finalPosition, TurnEvent eventType){
     }
 }
