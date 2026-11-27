@@ -55,6 +55,17 @@ public class GameClient {
     public void join(String nickname) {
         send(Protocol.line(Protocol.JOIN, Protocol.sanitizeName(nickname)));
     }
+    
+    // Join with the nickname and pawn color selected in the GUI.
+    public void join(String nickname, String color) {
+        send(
+                Protocol.line(
+                        Protocol.JOIN,
+                        Protocol.sanitizeName(nickname),
+                        Protocol.sanitize(color)
+                )
+        );
+    }
 
     // Join with the nickname and pawn color selected in the GUI.
     public void join(String nickname, String color) {
