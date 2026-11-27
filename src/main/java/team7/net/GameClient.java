@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
@@ -20,7 +21,9 @@ public class GameClient {
     private volatile boolean running = true;
 
     public GameClient(String host, int port, ServerMessageListener listener) throws IOException {
-        this.socket = new Socket(host, port);
+        // 5-second limit: a wrong IP fails quickly instead of freezing for a minute.
+        this.socket = new Socket();
+        socket.connect(new InetSocketAddress(host, port), 5000);
         this.listener = listener;
         this.out = new PrintWriter(new OutputStreamWriter(
                 socket.getOutputStream(), StandardCharsets.UTF_8), true);
@@ -50,7 +53,7 @@ public class GameClient {
     }
 
     public void join(String nickname) {
-        send(Protocol.line(Protocol.JOIN, Protocol.sanitize(nickname)));
+        send(Protocol.line(Protocol.JOIN, Protocol.sanitizeName(nickname)));
     }
 
     public void start() {

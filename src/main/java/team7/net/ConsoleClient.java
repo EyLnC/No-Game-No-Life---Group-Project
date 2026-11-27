@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * A keyboard client used to test the server before the GUI is wired up.
  *
- *   java team7.net.ConsoleClient localhost 5000 Eya
+ *   java team7.net.ConsoleClient localhost 5050 Eya
  *
  * Type: start, roll, or any other text to chat. Type quit to leave.
  */
@@ -27,6 +27,7 @@ public class ConsoleClient implements ServerMessageListener {
             case Protocol.TURN    -> System.out.println(p[1] + " rolled " + p[2] + " : " + p[3]
                                         + " -> " + p[4] + " (" + p[5] + ")"
                                         + (p[6].isEmpty() ? "" : " | next: " + p[6]));
+            case Protocol.CURRENT -> System.out.println("Turn passes to " + p[1]);
             case Protocol.RANKING -> System.out.println("Final ranking: " + p[1]);
             case Protocol.CHAT    -> System.out.println("[" + p[1] + "] " + p[2]);
             case Protocol.LEAVE   -> System.out.println(p[1] + " left.");

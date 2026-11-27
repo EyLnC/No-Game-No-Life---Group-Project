@@ -15,19 +15,25 @@ import java.util.Locale;
 import javax.swing.JPanel;
 
 import team7.model.Board;
-import team7.model.GameState;
 import team7.model.Ladder;
 import team7.model.Player;
 import team7.model.Snake;
-import team7.service.GameService;
 
 /**
- * Draws the board, snakes, ladders, and players. Positions come from
- * GameService.
+ * Draws the board, snakes, ladders, and players.
+ *
+ * The panel does not know where the data comes from: the window pushes it in
+ * with setBoardEvents() and setPlayers(). In local mode the data comes from a
+ * GameService, in network mode it comes from the server's messages.
  */
 public class BoardPanel extends JPanel {
 
-    private GameService gameService;
+    private List<Ladder> ladders = List.of();
+    private List<Snake> snakes = List.of();
+    private List<Player> players = List.of();
+
+    // Player whose turn it is, or null when nobody is playing (lobby, game over).
+    private Player activePlayer;
 
     private static final Color INK = new Color(48, 65, 54);
     private static final Color CREAM = new Color(249, 246, 234);
@@ -47,9 +53,7 @@ public class BoardPanel extends JPanel {
         new Color(207, 126, 126)
     };
 
-    public BoardPanel(GameService gameService) {
-        this.gameService = gameService;
-
+    public BoardPanel() {
         setPreferredSize(new Dimension(700, 700));
         setBackground(CREAM);
         setToolTipText(
@@ -57,8 +61,17 @@ public class BoardPanel extends JPanel {
         );
     }
 
-    public void setGameService(GameService gameService) {
-        this.gameService = gameService;
+    // Called once per game: the board layout is random and decided by whoever owns the game.
+    public void setBoardEvents(List<Ladder> ladders, List<Snake> snakes) {
+        this.ladders = List.copyOf(ladders);
+        this.snakes = List.copyOf(snakes);
+        repaint();
+    }
+
+    // Called after every move. activePlayer gets the red ring; pass null for no ring.
+    public void setPlayers(List<Player> players, Player activePlayer) {
+        this.players = List.copyOf(players);
+        this.activePlayer = activePlayer;
         repaint();
     }
 
@@ -159,7 +172,7 @@ public class BoardPanel extends JPanel {
     }
 
     private void drawBoardEvents(Graphics2D g) {
-        for (Ladder ladder : gameService.getBoard().getLadders()) {
+        for (Ladder ladder : ladders) {
             Point from = center(ladder.getBottom());
             Point to = center(ladder.getTop());
 
@@ -212,7 +225,7 @@ public class BoardPanel extends JPanel {
 
         int index = 0;
 
-        for (Snake snake : gameService.getBoard().getSnakes()) {
+        for (Snake snake : snakes) {
             drawSnake(
                     g,
                     center(snake.getHead()),
@@ -316,9 +329,6 @@ public class BoardPanel extends JPanel {
     }
 
     private void drawPlayers(Graphics2D g) {
-        List<Player> players = gameService.getPlayers();
-        Player active = gameService.getCurrentPlayer();
-
         for (Player player : players) {
             int count = 0;
             int slot = 0;
@@ -345,9 +355,7 @@ public class BoardPanel extends JPanel {
                 y += slot / 2 == 0 ? -17 : 21;
             }
 
-            boolean current
-                    = player == active
-                    && gameService.getState() == GameState.PLAYING;
+            boolean current = player == activePlayer;
 
             if (current) {
                 g.setColor(CREAM);

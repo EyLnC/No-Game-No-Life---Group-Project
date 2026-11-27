@@ -1,10 +1,15 @@
 package team7.net;
 
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -26,7 +31,8 @@ import team7.service.GameService;
  */
 public class GameServer {
 
-    public static final int DEFAULT_PORT = 5000;
+    // Not 5000: on macOS the AirPlay Receiver already listens on port 5000.
+    public static final int DEFAULT_PORT = 5050;
 
     /** GameService refuses duplicate colors, so hand them out in join order. */
     private static final String[] COLORS = {"blue", "red", "green", "yellow"};
@@ -38,25 +44,71 @@ public class GameServer {
 
     private LocalDateTime startedAt;
     private int turnCount;
-    private boolean saved;
+    private boolean finished; // RANKING sent and match saved for the current game
 
     public GameServer(GameDao gameDao, String roomCode) {
         this.gameDao = gameDao;
         this.roomCode = roomCode;
     }
 
+    /** Standalone server (terminal): blocks forever. */
     public void start(int port) throws IOException {
         try (ServerSocket serverSocket = new ServerSocket(port)) {
             System.out.println("[server] waiting for players on port " + port);
+            acceptLoop(serverSocket);
+        }
+    }
+
+    /**
+     * Server inside the host's game window. The port is opened right here, so
+     * "port already in use" is reported to the caller at once; the accept loop
+     * then runs on a background thread and dies with the host's window.
+     */
+    public static GameServer startInBackground(int port) throws IOException {
+        GameServer server = new GameServer(GameDao.createOrNull(), "ROOM-" + port);
+        ServerSocket serverSocket = new ServerSocket(port);
+        Thread acceptThread = new Thread(() -> server.acceptLoop(serverSocket), "server-accept");
+        acceptThread.setDaemon(true);
+        acceptThread.start();
+        System.out.println("[server] hosting on port " + port);
+        return server;
+    }
+
+    private void acceptLoop(ServerSocket serverSocket) {
+        try {
             while (true) {
                 Socket socket = serverSocket.accept();
                 ClientHandler handler = new ClientHandler(socket, this);
                 clients.add(handler);
                 Thread thread = new Thread(handler, "client-" + clients.size());
-                thread.setDaemon(false);
+                thread.setDaemon(true);
                 thread.start();
             }
+        } catch (IOException e) {
+            System.out.println("[server] stopped accepting: " + e.getMessage());
         }
+    }
+
+    /**
+     * The address other players type to join, e.g. 192.168.0.12.
+     * Falls back to "localhost" when no network is found.
+     */
+    public static String lanAddress() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) {
+                    continue;
+                }
+                for (InetAddress address : Collections.list(ni.getInetAddresses())) {
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (SocketException e) {
+            // fall through
+        }
+        return "localhost";
     }
 
     // ------------------------------------------------------------------
@@ -80,7 +132,7 @@ public class GameServer {
             return;
         }
 
-        String name = Protocol.sanitize(nickname);
+        String name = Protocol.sanitizeName(nickname);
         if (name.isEmpty()) {
             name = "Player " + (index + 1);
         }
@@ -98,7 +150,7 @@ public class GameServer {
         handler.send(Protocol.line(Protocol.WELCOME, index, player.getName(), player.getColor()));
         handler.send(boardLine());
         broadcast(playersLine());
-        broadcast(Protocol.line(Protocol.CHAT, "SERVER", player.getName() + " joined."));
+        broadcast(Protocol.line(Protocol.CHAT, Protocol.SERVER_NAME, player.getName() + " joined."));
     }
 
     /** START - any joined player may start once there are at least two. */
@@ -115,6 +167,7 @@ public class GameServer {
         }
         startedAt = LocalDateTime.now();
         turnCount = 0;
+        finished = false; // allows a rematch to be ranked and saved too
         broadcast(playersLine());
         broadcast(Protocol.line(Protocol.BEGIN, gameService.getCurrentPlayer().getName()));
     }
@@ -178,20 +231,26 @@ public class GameServer {
         }
         broadcast(Protocol.line(Protocol.LEAVE, player.getName()));
         broadcast(playersLine());
-        if (gameService.getState() == GameState.FINISHED) {
+        if (gameService.getState() == GameState.PLAYING && gameService.getCurrentPlayer() != null) {
+            // If the leaver had the turn, it has moved on without a roll: say to whom.
+            broadcast(Protocol.line(Protocol.CURRENT, gameService.getCurrentPlayer().getName()));
+        } else if (gameService.getState() == GameState.FINISHED) {
             finishMatch();
         }
     }
 
     // ------------------------------------------------------------------
 
-    /** Writes the finished match to the database exactly once. */
+    /** Sends the ranking and writes the match to the database, once per game. */
     private void finishMatch() {
+        if (finished) {
+            return; // a player leaving after the end must not re-send the ranking
+        }
+        finished = true;
         broadcast(rankingLine());
-        if (saved || gameDao == null) {
+        if (gameDao == null) {
             return;
         }
-        saved = true;
         try {
             List<String> ranking = new ArrayList<>();
             for (Player p : gameService.getRanking()) {

@@ -4,12 +4,16 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
@@ -19,36 +23,76 @@ import javax.swing.border.EmptyBorder;
 
 import team7.model.Board;
 import team7.model.GameState;
+import team7.model.Ladder;
 import team7.model.Player;
+import team7.model.Snake;
 import team7.model.TurnEvent;
+import team7.net.GameClient;
+import team7.net.Protocol;
+import team7.net.ServerMessageListener;
 import team7.service.GameService;
 
 /**
- * Builds the window. GameService remains responsible for all game rules.
+ * Builds the window. It runs in one of two modes:
+ *
+ *   LOCAL   - new GameFrame(). The window owns a GameService and four players
+ *             share one screen (the original behaviour).
+ *   NETWORK - GameFrame.forNetwork() + attach(client, nickname). The server owns
+ *             the GameService; this window only sends commands and draws the
+ *             messages that come back (see docs/protocol.md).
+ *
+ * In both modes the game rules stay in GameService. The drawing code is shared:
+ * both modes end in render(...).
  */
-public class GameFrame extends JFrame {
+public class GameFrame extends JFrame implements ServerMessageListener {
 
     private static final Color PAPER = new Color(249, 246, 234);
     private static final Color INK = new Color(48, 65, 54);
     private static final Color LINE = new Color(215, 216, 199);
-    private final GameService gameService;
+
     private final BoardPanel boardPanel;
     private final JPanel playerList = new JPanel();
     private final JTextArea activity = new JTextArea(4, 20);
     private final ChatPanel chatPanel;
     private final ControlPanel controlPanel;
 
+    // ----- LOCAL mode: null in network mode -----
+    private final GameService gameService;
+
+    // ----- NETWORK mode: what this client knows from the server's messages -----
+    private GameClient client;
+    private String myName;                                 // set by WELCOME
+    private List<Player> netPlayers = new ArrayList<>();   // from PLAYERS
+    private String currentName;                            // from BEGIN, TURN, CURRENT
+    private List<String> netRanking = new ArrayList<>();   // from RANKING
+    private GameState netState = GameState.WAITING;
+    private boolean closing;
+
+    /** Local mode: four players on one screen. */
     public GameFrame() {
-        gameService = new GameService();
-        gameService.addPlayer(new Player("Player 1", "blue"));
-        gameService.addPlayer(new Player("Player 2", "red"));
-        gameService.addPlayer(new Player("Player 3", "green"));
-        gameService.addPlayer(new Player("Player 4", "yellow"));
-        gameService.startGame();
-        boardPanel = new BoardPanel(gameService);
+        this(createLocalGame());
+    }
+
+    /** Network mode. Call attach() once the GameClient is connected. */
+    public static GameFrame forNetwork() {
+        return new GameFrame(null);
+    }
+
+    private static GameService createLocalGame() {
+        GameService service = new GameService();
+        service.addPlayer(new Player("Player 1", "blue"));
+        service.addPlayer(new Player("Player 2", "red"));
+        service.addPlayer(new Player("Player 3", "green"));
+        service.addPlayer(new Player("Player 4", "yellow"));
+        service.startGame();
+        return service;
+    }
+
+    private GameFrame(GameService gameService) {
+        this.gameService = gameService;
+        boardPanel = new BoardPanel();
         chatPanel = new ChatPanel(this::executeSendMessage);
-        controlPanel = new ControlPanel(this::handleDiceRoll);
-        chatPanel.appendMessage("Local chat · shared game window");
+        controlPanel = new ControlPanel(this::handleButton);
 
         setTitle("Team 7 · Snakes & Ladders");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -82,11 +126,45 @@ public class GameFrame extends JFrame {
         sidebar.add(playersAndNotes, BorderLayout.NORTH);
         sidebar.add(chatPanel, BorderLayout.CENTER);
         content.add(sidebar, BorderLayout.EAST);
-        updatePlayerUI();
+
+        if (isLocal()) {
+            chatPanel.appendMessage("Local chat · shared game window");
+            Board board = gameService.getBoard();
+            boardPanel.setBoardEvents(board.getLadders(), board.getSnakes());
+            updateLocalUI();
+        } else {
+            controlPanel.showStatus("Connecting…", INK);
+            controlPanel.setRollEnabled(false);
+            // Tell the server we are leaving, so the others are not left waiting.
+            addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosing(WindowEvent e) {
+                    closing = true;
+                    if (client != null) {
+                        client.close();
+                    }
+                }
+            });
+        }
+
         setSize(1080, 790);
         setLocationRelativeTo(null);
         setVisible(true);
     }
+
+    private boolean isLocal() {
+        return gameService != null;
+    }
+
+    /** Network mode: start talking to the server. */
+    public void attach(GameClient client, String nickname) {
+        this.client = client;
+        client.join(nickname);
+    }
+
+    // ==================================================================
+    // Building blocks shared by both modes
+    // ==================================================================
 
     private JPanel createPlayerPanel() {
         JPanel panel = card("Players");
@@ -105,22 +183,23 @@ public class GameFrame extends JFrame {
         return panel;
     }
 
-    // Part 7 now refreshes the painted board and the player sidebar together.
-    private void updatePlayerUI() {
-        boardPanel.repaint();
+    /**
+     * Redraws the board tokens and the player sidebar.
+     * current is the player whose turn it is, or null when nobody is playing.
+     */
+    private void render(List<Player> players, Player current, List<String> ranking) {
+        boardPanel.setPlayers(players, current);
         playerList.removeAll();
-        Player current = gameService.getCurrentPlayer();
-        List<Player> ranking = gameService.getRanking();
-        List<Player> players = gameService.getPlayers();
         for (int index = 0; index < players.size(); index++) {
             Player player = players.get(index);
-            boolean active = player == current && gameService.getState() == GameState.PLAYING;
+            boolean active = player == current;
             JPanel row = new JPanel(new BorderLayout(8, 4));
             row.setBackground(active ? new Color(231, 237, 218) : PAPER);
             row.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, LINE), new EmptyBorder(7, 6, 7, 6)));
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
-            JLabel name = label("P" + (index + 1) + "  " + player.getName(), 14, true);
+            String you = player.getName().equals(myName) ? "  (you)" : "";
+            JLabel name = label("P" + (index + 1) + "  " + player.getName() + you, 14, true);
             name.setForeground(BoardPanel.playerColor(player.getColor()));
             row.add(name, BorderLayout.NORTH);
             JProgressBar progress = new JProgressBar(0, Board.LAST_SQUARE);
@@ -132,9 +211,9 @@ public class GameFrame extends JFrame {
             progress.setBorderPainted(false);
             row.add(progress, BorderLayout.CENTER);
             String detail = "Square " + player.getPosition() + " / 100";
-            if (ranking.contains(player)) {
-                detail += " · #" + (ranking.indexOf(player) + 1); 
-            }else if (active) {
+            if (ranking.contains(player.getName())) {
+                detail += " · #" + (ranking.indexOf(player.getName()) + 1);
+            } else if (active) {
                 detail += " · Current turn";
             }
             row.add(label(detail, 11, false), BorderLayout.SOUTH);
@@ -142,52 +221,274 @@ public class GameFrame extends JFrame {
         }
         playerList.revalidate();
         playerList.repaint();
-        if (gameService.getState() == GameState.PLAYING && current != null) {
+        if (current != null) {
             controlPanel.showTurn(current.getName(), BoardPanel.playerColor(current.getColor()));
         }
     }
 
-    private void handleDiceRoll() {
-        if (gameService.getState() != GameState.PLAYING) {
-            return;
-        }
-        GameService.TurnResult result = gameService.playTurn();
-        String message = result.playerName() + " rolled " + result.diceValue()
-                + " · " + result.oldPosition() + " → " + result.finalPosition();
-        if (result.eventType() == TurnEvent.LADDER) {
+    /** Writes one played turn into the activity log and the dice area. */
+    private void showTurnResult(String name, int dice, int oldPosition, int finalPosition, TurnEvent event) {
+        String message = name + " rolled " + dice + " · " + oldPosition + " → " + finalPosition;
+        if (event == TurnEvent.LADDER) {
             message += " · Ladder up";
         }
-        if (result.eventType() == TurnEvent.SNAKE) {
+        if (event == TurnEvent.SNAKE) {
             message += " · Snake down";
         }
-        if (result.eventType() == TurnEvent.OVERSHOOT) {
+        if (event == TurnEvent.OVERSHOOT) {
             message += " · Exact roll needed";
         }
+        logActivity(message);
+        controlPanel.showRoll(dice, event == TurnEvent.OVERSHOOT
+                ? "Too far. Stay on square " + oldPosition + "."
+                : "Rolled " + dice + " · square " + oldPosition + " → " + finalPosition);
+    }
+
+    private void showRanking(List<String> ranking) {
+        appendChatLog("Final ranking");
+        for (int i = 0; i < ranking.size(); i++) {
+            appendChatLog((i + 1) + ". " + ranking.get(i));
+        }
+    }
+
+    private void logActivity(String message) {
         activity.append(message + "\n");
         activity.setCaretPosition(activity.getDocument().getLength());
-        controlPanel.showRoll(result.diceValue(), result.eventType() == TurnEvent.OVERSHOOT
-                ? "Too far. Stay on square " + result.oldPosition() + "."
-                : "Rolled " + result.diceValue() + " · square " + result.oldPosition()
-                + " → " + result.finalPosition());
-        updatePlayerUI();
-        if (result.gameState() == GameState.FINISHED) {
-            controlPanel.showWinner(gameService.getWinner().getName());
-            appendChatLog("Final ranking");
-            List<Player> ranking = gameService.getRanking();
-            for (int i = 0; i < ranking.size(); i++) {
-                appendChatLog((i + 1) + ". " + ranking.get(i).getName());
-            }
+    }
+
+    /** The one button under the board: "Roll dice", or "Start game" in the network lobby. */
+    private void handleButton() {
+        if (isLocal()) {
+            handleLocalRoll();
+            return;
+        }
+        // Disable at once so a double click cannot send two commands.
+        controlPanel.setRollEnabled(false);
+        if (netState == GameState.PLAYING) {
+            client.roll();
+        } else {
+            client.start(); // first game, or "Play again" after a finish
         }
     }
 
     private void executeSendMessage(String text) {
-        Player player = gameService.getCurrentPlayer();
-        appendChatLog((player == null ? "Player" : player.getName()) + ": " + text);
+        if (isLocal()) {
+            Player player = gameService.getCurrentPlayer();
+            appendChatLog((player == null ? "Player" : player.getName()) + ": " + text);
+        } else {
+            // Shown only when the server echoes it back, so every player
+            // sees the same messages in the same order.
+            client.chat(text);
+        }
     }
 
     public void appendChatLog(String message) {
         chatPanel.appendMessage(message);
     }
+
+    // ==================================================================
+    // LOCAL mode
+    // ==================================================================
+
+    private void updateLocalUI() {
+        boolean playing = gameService.getState() == GameState.PLAYING;
+        List<String> ranking = new ArrayList<>();
+        for (Player p : gameService.getRanking()) {
+            ranking.add(p.getName());
+        }
+        render(gameService.getPlayers(), playing ? gameService.getCurrentPlayer() : null, ranking);
+    }
+
+    private void handleLocalRoll() {
+        if (gameService.getState() != GameState.PLAYING) {
+            return;
+        }
+        GameService.TurnResult result = gameService.playTurn();
+        showTurnResult(result.playerName(), result.diceValue(),
+                result.oldPosition(), result.finalPosition(), result.eventType());
+        updateLocalUI();
+        if (result.gameState() == GameState.FINISHED) {
+            controlPanel.showWinner(gameService.getWinner().getName());
+            List<String> ranking = new ArrayList<>();
+            for (Player p : gameService.getRanking()) {
+                ranking.add(p.getName());
+            }
+            showRanking(ranking);
+        }
+    }
+
+    // ==================================================================
+    // NETWORK mode
+    // ==================================================================
+
+    /** Called on the socket reader thread: hand the work to the Swing thread. */
+    @Override
+    public void onServerMessage(String line) {
+        SwingUtilities.invokeLater(() -> applyServerMessage(line));
+    }
+
+    @Override
+    public void onDisconnected() {
+        SwingUtilities.invokeLater(() -> {
+            if (closing) {
+                return; // we closed it ourselves
+            }
+            controlPanel.setRollEnabled(false);
+            controlPanel.showStatus("Disconnected from the server", new Color(161, 47, 62));
+            JOptionPane.showMessageDialog(this,
+                    "The connection to the server was lost.\nThe host may have closed the game.",
+                    "Disconnected", JOptionPane.WARNING_MESSAGE);
+        });
+    }
+
+    /** Runs on the Swing thread. One case per server message in docs/protocol.md. */
+    private void applyServerMessage(String line) {
+        String[] p = Protocol.parse(line);
+        try {
+            switch (p[0]) {
+                case Protocol.WELCOME -> {
+                    myName = p[2];
+                    setTitle("Team 7 · Snakes & Ladders · " + myName);
+                    appendChatLog("Connected as " + myName + " (" + p[3] + ")");
+                }
+                case Protocol.BOARD -> boardPanel.setBoardEvents(parseLadders(p[1]), parseSnakes(p[2]));
+                case Protocol.PLAYERS -> netPlayers = parsePlayers(p[1]);
+                case Protocol.BEGIN -> {
+                    netState = GameState.PLAYING;
+                    netRanking = new ArrayList<>();
+                    currentName = p[1];
+                    controlPanel.setButtonText("Roll dice");
+                    logActivity("Game started · " + currentName + " goes first");
+                }
+                case Protocol.TURN -> {
+                    showTurnResult(p[1], Integer.parseInt(p[2]), Integer.parseInt(p[3]),
+                            Integer.parseInt(p[4]), TurnEvent.valueOf(p[5]));
+                    currentName = p[6].isEmpty() ? null : p[6];
+                }
+                case Protocol.CURRENT -> currentName = p[1];
+                case Protocol.RANKING -> {
+                    netState = GameState.FINISHED;
+                    netRanking = p[1].isEmpty() ? new ArrayList<>() : List.of(p[1].split(","));
+                    currentName = null;
+                    showRanking(netRanking);
+                }
+                case Protocol.CHAT -> appendChatLog(Protocol.SERVER_NAME.equals(p[1])
+                        ? "· " + p[2]
+                        : p[1] + ": " + p[2]);
+                case Protocol.LEAVE -> logActivity(p[1] + " left the game");
+                case Protocol.ERROR -> handleError(p[1]);
+                default -> System.out.println("[client] unknown message: " + line);
+            }
+        } catch (RuntimeException e) {
+            // A malformed line must not kill the Swing thread.
+            System.out.println("[client] could not read \"" + line + "\": " + e);
+        }
+        refreshNetworkUI();
+    }
+
+    /** Redraws everything from what the server has told us so far. */
+    private void refreshNetworkUI() {
+        Player current = (netState == GameState.PLAYING) ? findPlayer(currentName) : null;
+        render(netPlayers, current, netRanking);
+
+        if (myName == null) {
+            return; // not joined yet
+        }
+        if (netState == GameState.WAITING) {
+            controlPanel.setButtonText("Start game");
+            controlPanel.showStatus("Lobby · " + netPlayers.size() + "/4 players"
+                    + (netPlayers.size() < 2 ? " · waiting for at least 2" : " · ready"), INK);
+            controlPanel.setRollEnabled(netPlayers.size() >= 2);
+        } else if (netState == GameState.PLAYING) {
+            boolean myTurn = myName.equals(currentName);
+            controlPanel.setRollEnabled(myTurn);
+            if (myTurn) {
+                controlPanel.showStatus("Your turn · roll the dice!", BoardPanel.playerColor(colorOf(myName)));
+            }
+        } else {
+            String winner = netRanking.isEmpty() ? "Nobody" : netRanking.get(0);
+            controlPanel.showWinner(winner);
+            // Same board, same players: anyone can start a rematch.
+            controlPanel.setButtonText("Play again");
+            controlPanel.setRollEnabled(netPlayers.size() >= 2);
+        }
+    }
+
+    private void handleError(String message) {
+        if (myName != null) {
+            logActivity("! " + message);
+            return;
+        }
+        // Refused before we even joined: name taken, room full, or game already running.
+        if (message.contains("name")) {
+            String again = JOptionPane.showInputDialog(this,
+                    "That nickname is already taken. Choose another one:", "Nickname",
+                    JOptionPane.WARNING_MESSAGE);
+            if (again != null && !again.isBlank()) {
+                client.join(again);
+                return;
+            }
+        } else {
+            JOptionPane.showMessageDialog(this, message, "Cannot join", JOptionPane.ERROR_MESSAGE);
+        }
+        closing = true;
+        client.close();
+        dispose();
+    }
+
+    private Player findPlayer(String name) {
+        for (Player p : netPlayers) {
+            if (p.getName().equals(name)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private String colorOf(String name) {
+        Player p = findPlayer(name);
+        return p == null ? null : p.getColor();
+    }
+
+    // ----- parsing the comma lists inside a message -----
+
+    /** "2:22,9:31" -> ladders (bottom:top). */
+    private static List<Ladder> parseLadders(String field) {
+        List<Ladder> list = new ArrayList<>();
+        for (String pair : splitList(field)) {
+            String[] n = pair.split(":");
+            list.add(new Ladder(Integer.parseInt(n[0]), Integer.parseInt(n[1])));
+        }
+        return list;
+    }
+
+    /** "95:12,47:26" -> snakes (head:tail). */
+    private static List<Snake> parseSnakes(String field) {
+        List<Snake> list = new ArrayList<>();
+        for (String pair : splitList(field)) {
+            String[] n = pair.split(":");
+            list.add(new Snake(Integer.parseInt(n[0]), Integer.parseInt(n[1])));
+        }
+        return list;
+    }
+
+    /** "Eya:blue:14,Sarah:red:3" -> players with their positions. */
+    private static List<Player> parsePlayers(String field) {
+        List<Player> list = new ArrayList<>();
+        for (String entry : splitList(field)) {
+            String[] n = entry.split(":");
+            Player player = new Player(n[0], n[1]);
+            player.moveTo(Integer.parseInt(n[2]));
+            list.add(player);
+        }
+        return list;
+    }
+
+    private static String[] splitList(String field) {
+        return (field == null || field.isEmpty()) ? new String[0] : field.split(",");
+    }
+
+    // ==================================================================
 
     private static JPanel card(String title) {
         JPanel panel = new JPanel(new BorderLayout(0, 10));

@@ -69,6 +69,22 @@ public class ControlPanel extends JPanel {
         roll.setEnabled(false);
     }
 
+    // Network mode: the button is only active on your own turn.
+    public void setRollEnabled(boolean enabled) {
+        roll.setEnabled(enabled);
+    }
+
+    // Network mode: the same button reads "Start game" in the lobby, "Roll dice" afterwards.
+    public void setButtonText(String text) {
+        roll.setText(text);
+    }
+
+    // Free text in the turn line, for the lobby and for connection messages.
+    public void showStatus(String text, Color color) {
+        turn.setText(text);
+        turn.setForeground(color);
+    }
+
     private static class DiceView extends JPanel {
 
         private int value;
