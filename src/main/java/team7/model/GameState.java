@@ -8,6 +8,6 @@ public enum GameState {
     //The game is currently running
     PLAYING,
 
-    //One player has reached square 100.
+    //n-1 players reached 100
     FINISHED
 }

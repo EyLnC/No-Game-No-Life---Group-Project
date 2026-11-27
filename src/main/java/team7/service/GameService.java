@@ -8,18 +8,26 @@ import team7.model.TurnEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Contains the main rules of the game.
- *
- * This class controls players, turns, dice rolls,
- * movement, snakes, ladders, and the winner.
- */
+
+/* Can be expanded/changed:
+default max players number
+min players number
+game rule: exact landing on 100 for winning
+player leave from game cases handling 
+*/
+
+//Contains the main rules of the game.
+//controls players, turns, dice rolls,
+//movement, snakes, ladders, ranking, and the winner.
+//one GameService object - one game session
+
 public class GameService {
 
     // The game supports several players, the limit can be set
     private static final int DEFAULT_MAX_PLAYERS = 4; //when no max players were passed 
     private static final int MIN_PLAYERS = 2;
 
+    //for this game session
     private final int maxPlayers;
 
     private final Board board;
@@ -29,15 +37,13 @@ public class GameService {
     private final List<Player> players;
     private final List<Player> finishOrder;
 
-    // Index of the player whose turn is active.
+    // Index of the player whose turn is.
     private int currentPlayerIndex;
 
     // Current game status.
     private GameState state;
 
-    /**
-     * Creates a game with default objects.
-     */
+    //Creates a game with default objects.
     public GameService() {
         this(
                 new Board(),
@@ -46,9 +52,7 @@ public class GameService {
                 DEFAULT_MAX_PLAYERS);
     }
 
-    /**
-     * Creates a game using dependency injection.
-     */
+    //Creates a game using dependency injection, objects are passed ib
     public GameService(
             Board board,
             DiceService diceService,
@@ -56,9 +60,21 @@ public class GameService {
             int maxPlayers) {
 
         if (maxPlayers < MIN_PLAYERS) {
-            throw new IllegalArgumentException("Max player number should be more than min number of players");
+            throw new IllegalArgumentException("Max player number should be at least min number of players");
         }
         this.maxPlayers = maxPlayers;
+
+        if (board == null) {
+            throw new IllegalArgumentException("Board cannot be null!");
+        }
+
+        if (diceService == null) {
+            throw new IllegalArgumentException("diceService cannot be null!");
+        }
+
+        if (boardEventService == null) {
+            throw new IllegalArgumentException("boardEventService cannot be null!");
+        }
 
         this.board = board;
         this.diceService = diceService;
@@ -66,15 +82,14 @@ public class GameService {
         this.players = new ArrayList<>();
         this.finishOrder = new ArrayList<>();
 
-        this.currentPlayerIndex = 0;
+        this.currentPlayerIndex = 0; //who joined first is first player
         this.state = GameState.WAITING;
 
         
     }
 
-    /**
-     * Adds a player before the game starts.
-     */
+    //Adds a player before the game starts.
+    //synchronized, so check players number after each player joining
     public synchronized void addPlayer(Player player) {
         if (player == null) {
             throw new IllegalArgumentException(
@@ -91,13 +106,14 @@ public class GameService {
                     "The game already has the maximum number of players.");
         }
 
+        //colors fot the GUI token
         if(player.getColor() == null || player.getColor().isBlank()){
             throw new IllegalArgumentException("Player color cannot be empty");
         }
 
         // there can not players with same name and same colors
         for (Player p : players) {
-            if (p.getName().equals(player.getName())) { // compare names
+            if (p.getName().equals(player.getName())) { // compare names, case-sensitive
                 throw new IllegalArgumentException("name already exists");
             }
             if (p.getColor().equalsIgnoreCase(player.getColor())) { // compare colors
@@ -108,9 +124,7 @@ public class GameService {
         players.add(player);
     }
 
-    /**
-     * Starts the game.
-     */
+    //Starts the game.
     public synchronized void startGame() {
         if (state == GameState.PLAYING) {
             throw new IllegalStateException("Game is already going");
@@ -127,13 +141,12 @@ public class GameService {
         }
 
         currentPlayerIndex = 0;
-        finishOrder.clear();
+        finishOrder.clear(); //remove the older ranking
         state = GameState.PLAYING;
     }
 
-    /**
-     * Plays one turn.
-     */
+    //Plays one turn.
+    //roll->move->none/snake/ladder/overshoot->ranking->next player
     public synchronized TurnResult playTurn() {
         if (state != GameState.PLAYING) {
             throw new IllegalStateException(
@@ -153,27 +166,23 @@ public class GameService {
         int attemptedPosition =
                 oldPosition + diceValue;
 
-        int playerIndex = currentPlayerIndex;
+        //saved because currentPlayerIndex changes in moveToNextPlayer()
+        int playerIndex = currentPlayerIndex; 
+    
         String nextPlayerName;
         int finalPosition;
         TurnEvent eventType;
 
-        /*
-         * If the player goes over 100,
-         * the player stays in the same position.
-         */
-        
-
+        //If the player goes over 100,
+        //the player stays in the same position.
         if (attemptedPosition > Board.LAST_SQUARE) {
             finalPosition = oldPosition;
             eventType = TurnEvent.OVERSHOOT;
         }
 
         else {
-        /*
-         * Check whether the player landed
-         * on a snake or ladder.
-         */
+        //Check whether the player landed
+        //on a snake or ladder.
             BoardEventService.EventResult eventResult = 
                     boardEventService.resolve(
                         board,
@@ -182,7 +191,7 @@ public class GameService {
             finalPosition = eventResult.finalPosition();
 
             eventType = eventResult.eventType();
-            currentPlayer.moveTo(finalPosition);
+            currentPlayer.moveTo(finalPosition); //actual move to the new position
         }
 
         /*
@@ -194,12 +203,14 @@ public class GameService {
             finishOrder.add(currentPlayer);
             moveToNextPlayer();
 
-            if (countActivePlayers() <= 1){
+            //when only 1 player left playing
+            if (countActivePlayers() <= 1){ 
                 finishOrder.add(getCurrentPlayer());
                 state = GameState.FINISHED;
             }
             
         } else {
+            //normal turn, not winning
             moveToNextPlayer();
         }
         if (state == GameState.FINISHED){
@@ -209,6 +220,7 @@ public class GameService {
             nextPlayerName = getCurrentPlayer().getName();
         }
 
+        //for GUI what happened in one object
         return new TurnResult(
                 currentPlayer.getName(),
                 playerIndex,
@@ -223,6 +235,7 @@ public class GameService {
         
     }
 
+    //number pf players who have not reached FINISH and are  still in the game
     private int countActivePlayers() {
         int count = 0;
         for (Player p : players){
@@ -233,19 +246,16 @@ public class GameService {
         return count;
     }
 
-    /**
-     * Switches the active player.
-     */
+    //Switches the active player
     private void moveToNextPlayer() {
         do { // index moves until it reaches the next player who didn't finish
-            currentPlayerIndex = (currentPlayerIndex + 1) % players.size();
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.size(); //wrap around players size like 4 players: 0-3
         } while (finishOrder.contains(players.get(currentPlayerIndex)));
-
     }
 
     // cases when player leaves
     public synchronized void removePlayer(Player p) {
-        int index = players.indexOf(p);
+        int index = players.indexOf(p); //-1 if not in players list
         if (index == -1) {
             throw new IllegalArgumentException("Player is not in the game");
         }
@@ -255,20 +265,28 @@ public class GameService {
         }
 
         else if (state == GameState.PLAYING) {
+            // Removing an element shifts every later element one index to the left.
+            // Example: [A, B, C], it's C's turn (index 2), A leaves -> [B, C],
+            // C is now at index 1, so the index must go down by 1 to stay on C
             if (index < currentPlayerIndex) {
                 currentPlayerIndex -= 1; //to keep turn on the same player
             }
 
             players.remove(p);
 
+            // If the leaving player was last in the list and had the turn,
+            // the index now points past the end -> wrap around to the first player
             if (currentPlayerIndex >= players.size()) {
                 currentPlayerIndex = 0;
             }
 
+            // If the leaving player had the turn, the index now points to the
+            // next player. If that player already finished, skip to an active one.
             if (finishOrder.contains(players.get(currentPlayerIndex))) {
                 moveToNextPlayer();
             }
 
+            //if only 1 player left, game is ended
             if (countActivePlayers() <= 1) {
                 finishOrder.add(getCurrentPlayer());
                 state = GameState.FINISHED;
@@ -284,6 +302,7 @@ public class GameService {
         return board;
     }
 
+    //thread sees the latest state
     public synchronized GameState getState() {
         return state;
     }
@@ -313,9 +332,7 @@ public class GameService {
         return List.copyOf(players);
     }
 
-    /**
-     * Stores the result of one turn.
-     */
+    // Stores the result of one turn for GUI usage
     public record TurnResult(
             String playerName,
             int playerIndex,
