@@ -4,7 +4,7 @@
 
 ```bash
 mvn -q compile
-java -cp target/classes team7.net.GameServer 5000
+java -cp target/classes team7.net.GameServer 5050
 ```
 
 ## 2. Test it without the GUI
@@ -12,16 +12,16 @@ java -cp target/classes team7.net.GameServer 5000
 Open three more terminals:
 
 ```bash
-java -cp target/classes team7.net.ConsoleClient localhost 5000 Eya
-java -cp target/classes team7.net.ConsoleClient localhost 5000 Sarah
-java -cp target/classes team7.net.ConsoleClient localhost 5000 지은
+java -cp target/classes team7.net.ConsoleClient localhost 5050 Eya
+java -cp target/classes team7.net.ConsoleClient localhost 5050 Sarah
+java -cp target/classes team7.net.ConsoleClient localhost 5050 지은
 ```
 
 Type `start` in one of them, then `roll` on your turn. Anything else you type
 is chat. This proves the server works before anyone touches `GameFrame`.
 
 To play across two laptops, use the server machine's LAN address instead of
-`localhost` and allow inbound TCP 5000 through the firewall.
+`localhost` and allow inbound TCP 5050 through the firewall.
 
 ## 3. Database (MariaDB / MySQL)
 
@@ -52,40 +52,38 @@ The server records a match **once, when it finishes** — never per turn.
 If no database is reachable the server prints a warning and the game runs
 normally, so a teammate without MariaDB is never blocked.
 
-## 4. Wiring the GUI (for Sarah, or whoever owns GameFrame)
+## 4. Playing with the GUI
 
-`GameFrame` currently creates its own `GameService`, adds 4 local players and
-calls `startGame()` in the constructor. In network mode it must stop owning the
-game. Four changes:
+Run `team7.Main` (in Eclipse: right-click `Main.java` → Run As → Java Application).
+A dialog asks how to play:
 
-1. **Constructor** — take a `GameClient` and a nickname instead of building a
-   `GameService`. Keep the local `GameService` only as a fallback "offline mode",
-   chosen by a dialog at launch.
+| Choice | What happens |
+|---|---|
+| **Host a game** | starts the server inside this program on port 5050, then joins it. The chat panel shows the address the others must type. |
+| **Join a game** | asks for the host's IP, then a nickname. |
+| **Local (one screen)** | the original four-players-on-one-screen game, no network. |
 
-2. **`handleDiceRoll()`** — replace the whole body with one line:
-   ```java
-   client.roll();
-   ```
-   Everything the method does now happens when `TURN` arrives.
+In the lobby the button reads **Start game**; anyone can press it once 2+ players
+are in. During the game the button is only active on your own turn. After the
+winner, it becomes **Play again** (same board, same players).
 
-3. **`executeSendMessage()`** — replace `appendChatLog(...)` with
-   `client.chat(text)` and clear the field. The message is only displayed when
-   it comes back from the server, so everyone sees the same chat in the same
-   order. (It also fixes a real bug: the sender is currently taken from
-   `getCurrentPlayer()`, i.e. whoever's turn it is, not who typed.)
+To test alone, run `Main` twice on the same Mac: Host in the first, Join
+`localhost` in the second. (Eclipse: allow several launches of the same program.)
 
-4. **Add `onServerMessage`** — implement `ServerMessageListener`. The reader
-   thread is not the Swing thread, so every body must be wrapped:
-   ```java
-   @Override
-   public void onServerMessage(String line) {
-       SwingUtilities.invokeLater(() -> applyServerMessage(line));
-   }
-   ```
-   In `applyServerMessage`, switch on the command: `BOARD` fills `boardEvents[]`
-   and refreshes the info panel, `PLAYERS` drives `updatePlayerUI()`, `TURN`
-   updates the dice icon and the status label, `CHAT` calls `appendChatLog`,
-   `ERROR` shows the message, `RANKING` prints the standings.
+The host's window **is** the server: if the host closes it, the others get a
+"connection lost" message.
 
-Forgetting `invokeLater` causes random painting corruption that is very hard
-to debug later — it is the single most common mistake in Swing + socket code.
+### How the window works in network mode
+
+`GameFrame` implements `ServerMessageListener`. Messages arrive on the socket
+thread and are handed to the Swing thread with `SwingUtilities.invokeLater`, then
+`applyServerMessage()` switches on the command and `refreshNetworkUI()` redraws.
+`BoardPanel` no longer knows `GameService`: the window pushes data into it with
+`setBoardEvents(...)` and `setPlayers(...)`, from the `GameService` in local mode
+and from the server's messages in network mode.
+
+### Across two laptops
+
+Same Wi-Fi, host's IP from the chat panel (or `ipconfig getifaddr en0`). If macOS
+asks whether Java may accept incoming connections, click **Allow**. Campus Wi-Fi
+often blocks laptop-to-laptop traffic; a phone hotspot avoids that.
