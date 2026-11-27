@@ -10,18 +10,19 @@ import java.nio.charset.StandardCharsets;
 
 import team7.model.Player;
 
-/**
- * One of these runs on its own thread for each connected client.
- * It reads that client's commands and hands them to the server.
- */
+// Handles commands from one connected player.
 public class ClientHandler implements Runnable {
 
     private final Socket socket;
     private final GameServer server;
+
     private PrintWriter out;
     private Player player;
 
-    public ClientHandler(Socket socket, GameServer server) {
+    public ClientHandler(
+            Socket socket,
+            GameServer server) {
+
         this.socket = socket;
         this.server = server;
     }
@@ -34,7 +35,7 @@ public class ClientHandler implements Runnable {
         this.player = player;
     }
 
-    /** Sends one line. Synchronized so two broadcasts cannot interleave. */
+    // Prevent two outgoing messages from mixing together.
     synchronized void send(String line) {
         if (out != null) {
             out.println(line);
@@ -43,41 +44,84 @@ public class ClientHandler implements Runnable {
 
     @Override
     public void run() {
-        try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
-
-            // UTF-8 on both streams, or Korean text arrives as question marks.
-            out = new PrintWriter(new OutputStreamWriter(
-                    socket.getOutputStream(), StandardCharsets.UTF_8), true);
+        try (
+                BufferedReader in = new BufferedReader(
+                        new InputStreamReader(
+                                socket.getInputStream(),
+                                StandardCharsets.UTF_8
+                        )
+                )) {
+            out = new PrintWriter(
+                    new OutputStreamWriter(
+                            socket.getOutputStream(),
+                            StandardCharsets.UTF_8
+                    ),
+                    true
+            );
 
             String line;
+
             while ((line = in.readLine()) != null) {
-                String[] parts = Protocol.parse(line);
+                String[] parts
+                        = Protocol.parse(line);
+
                 String command = parts[0];
 
                 if (Protocol.JOIN.equals(command)) {
-                    server.handleJoin(this, parts.length > 1 ? parts[1] : "");
+                    // JOIN|nickname|color
+                    // Older clients may omit the color.
+                    server.handleJoin(
+                            this,
+                            parts.length > 1
+                                    ? parts[1]
+                                    : "",
+                            parts.length > 2
+                                    ? parts[2]
+                                    : ""
+                    );
+
                 } else if (Protocol.START.equals(command)) {
                     server.handleStart(this);
+
                 } else if (Protocol.ROLL.equals(command)) {
                     server.handleRoll(this);
+
                 } else if (Protocol.CHAT.equals(command)) {
-                    server.handleChat(this, parts.length > 1 ? parts[1] : "");
+                    server.handleChat(
+                            this,
+                            parts.length > 1
+                                    ? parts[1]
+                                    : ""
+                    );
+
                 } else if (Protocol.QUIT.equals(command)) {
                     break;
+
                 } else {
-                    send(Protocol.line(Protocol.ERROR, "Unknown command: " + command));
+                    send(
+                            Protocol.line(
+                                    Protocol.ERROR,
+                                    "Unknown command: " + command
+                            )
+                    );
                 }
             }
-        } catch (IOException e) {
-            // A client that disappears is normal, not a crash.
-            System.out.println("[server] connection lost: " + e.getMessage());
+
+        } catch (IOException exception) {
+            System.out.println(
+                    "[server] connection lost: "
+                    + exception.getMessage()
+            );
+
         } finally {
+            // Remove the player even if their connection disappeared.
             server.handleDisconnect(this);
+
             try {
                 socket.close();
+
             } catch (IOException ignored) {
-                // closing a broken socket cannot be helped
+                // The socket may already be closed.
             }
         }
     }
