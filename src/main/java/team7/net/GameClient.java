@@ -10,8 +10,8 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The client half of the connection. Knows nothing about Swing,
- * so the same class works for the console client and for a web layer.
+ * The client half of the connection. Knows nothing about Swing, so the same
+ * class works for the console client and for a web layer.
  */
 public class GameClient {
 
@@ -54,6 +54,17 @@ public class GameClient {
 
     public void join(String nickname) {
         send(Protocol.line(Protocol.JOIN, Protocol.sanitizeName(nickname)));
+    }
+
+    // Join with the nickname and pawn color selected in the GUI.
+    public void join(String nickname, String color) {
+        send(
+                Protocol.line(
+                        Protocol.JOIN,
+                        Protocol.sanitizeName(nickname),
+                        Protocol.sanitize(color)
+                )
+        );
     }
 
     public void start() {
