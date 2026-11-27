@@ -19,24 +19,27 @@ import team7.model.Ladder;
 import team7.model.Player;
 import team7.model.Snake;
 
-/**
- * Draws the board, snakes, ladders, and players.
- *
- * The panel does not know where the data comes from: the window pushes it in
- * with setBoardEvents() and setPlayers(). In local mode the data comes from a
- * GameService, in network mode it comes from the server's messages.
- */
+// Draws the board using data supplied by GameFrame.
+// This class does not roll dice or calculate player movement.
 public class BoardPanel extends JPanel {
 
     private List<Ladder> ladders = List.of();
     private List<Snake> snakes = List.of();
     private List<Player> players = List.of();
 
-    // Player whose turn it is, or null when nobody is playing (lobby, game over).
     private Player activePlayer;
 
-    private static final Color INK = new Color(48, 65, 54);
-    private static final Color CREAM = new Color(249, 246, 234);
+    // In network mode, this identifies the person using this window.
+    private String ownName;
+
+    private static final Color INK
+            = new Color(48, 65, 54);
+
+    private static final Color CREAM
+            = new Color(249, 246, 234);
+
+    private static final Color RED_RING
+            = new Color(161, 47, 62);
 
     private static final Color[] TILES = {
         new Color(189, 204, 168),
@@ -56,22 +59,39 @@ public class BoardPanel extends JPanel {
     public BoardPanel() {
         setPreferredSize(new Dimension(700, 700));
         setBackground(CREAM);
+
         setToolTipText(
                 "Only landing on a snake's head or a ladder's base activates it."
         );
     }
 
-    // Called once per game: the board layout is random and decided by whoever owns the game.
-    public void setBoardEvents(List<Ladder> ladders, List<Snake> snakes) {
-        this.ladders = List.copyOf(ladders);
-        this.snakes = List.copyOf(snakes);
+    // Called after WELCOME tells the window our accepted name.
+    public void setOwnName(String name) {
+        ownName = name;
         repaint();
     }
 
-    // Called after every move. activePlayer gets the red ring; pass null for no ring.
-    public void setPlayers(List<Player> players, Player activePlayer) {
+    // The server supplies the actual board layout.
+    public void setBoardEvents(
+            List<Ladder> ladders,
+            List<Snake> snakes) {
+
+        this.ladders = List.copyOf(ladders);
+        this.snakes = List.copyOf(snakes);
+
+        repaint();
+    }
+
+    // Update player positions and the active turn.
+    // Network mode marks our own pawn.
+    // Local shared-screen mode marks the active player's pawn.
+    public void setPlayers(
+            List<Player> players,
+            Player activePlayer) {
+
         this.players = List.copyOf(players);
         this.activePlayer = activePlayer;
+
         repaint();
     }
 
@@ -79,39 +99,63 @@ public class BoardPanel extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        Graphics2D g = (Graphics2D) graphics.create();
+        Graphics2D g
+                = (Graphics2D) graphics.create();
 
         g.setRenderingHint(
                 RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON
         );
 
-        int size = Math.min(getWidth(), getHeight()) - 36;
+        int size
+                = Math.min(getWidth(), getHeight()) - 36;
 
         if (size < Board.GRID_SIZE) {
             g.dispose();
             return;
         }
 
-        // Scale one fixed drawing area to fit the window.
+        // Everything is drawn in a 1000 × 1000 coordinate area.
+        // Scaling makes the board fit the available window space.
         g.translate(
                 (getWidth() - size) / 2.0,
                 (getHeight() - size) / 2.0
         );
-        g.scale(size / 1000.0, size / 1000.0);
+
+        g.scale(
+                size / 1000.0,
+                size / 1000.0
+        );
 
         // Board shadow.
         g.setColor(new Color(177, 157, 119));
-        g.fillRoundRect(-17, -13, 1034, 1034, 20, 20);
 
-        // Pink board frame.
+        g.fillRoundRect(
+                -17, -13,
+                1034, 1034,
+                20, 20
+        );
+
+        // Pink outer frame.
         g.setColor(new Color(211, 182, 199));
-        g.fillRoundRect(-16, -19, 1032, 1032, 20, 20);
 
+        g.fillRoundRect(
+                -16, -19,
+                1032, 1032,
+                20, 20
+        );
+
+        // Thin cream border.
         g.setColor(new Color(249, 229, 166));
         g.setStroke(new BasicStroke(3));
-        g.drawRoundRect(-9, -12, 1018, 1018, 15, 15);
 
+        g.drawRoundRect(
+                -9, -12,
+                1018, 1018,
+                15, 15
+        );
+
+        // Draw tokens last so snakes and ladders cannot cover them.
         drawCells(g);
         drawBoardEvents(g);
         drawPlayers(g);
@@ -129,25 +173,54 @@ public class BoardPanel extends JPanel {
             int row = p.y / 100;
             int column = p.x / 100;
 
-            g.setColor(TILES[(row + column) % TILES.length]);
-            g.fillRect(p.x, p.y, 100, 100);
+            g.setColor(
+                    TILES[(row + column) % TILES.length]
+            );
 
-            g.setColor(new Color(255, 252, 241, 170));
+            g.fillRect(
+                    p.x, p.y,
+                    100, 100
+            );
+
+            // Subtle grid lines.
+            g.setColor(
+                    new Color(255, 252, 241, 170)
+            );
+
             g.setStroke(new BasicStroke(1));
-            g.drawRect(p.x, p.y, 100, 100);
 
-            // Small arrows show the direction of travel.
-            g.setColor(new Color(65, 83, 61, 80));
-            g.setFont(new Font("SansSerif", Font.PLAIN, 20));
+            g.drawRect(
+                    p.x, p.y,
+                    100, 100
+            );
 
-            String arrow = ((square - 1) / 10) % 2 == 0
-                    ? "→"
-                    : "←";
+            // Direction arrows follow the zigzag numbering.
+            g.setColor(
+                    new Color(65, 83, 61, 80)
+            );
 
-            g.drawString(arrow, p.x + 73, p.y + 87);
+            g.setFont(
+                    new Font("SansSerif", Font.PLAIN, 20)
+            );
 
+            String arrow
+                    = ((square - 1) / Board.GRID_SIZE) % 2 == 0
+                            ? "→"
+                            : "←";
+
+            g.drawString(
+                    arrow,
+                    p.x + 73,
+                    p.y + 87
+            );
+
+            // Square number.
             g.setColor(INK);
-            g.setFont(new Font("SansSerif", Font.BOLD, 16));
+
+            g.setFont(
+                    new Font("SansSerif", Font.BOLD, 16)
+            );
+
             g.drawString(
                     String.valueOf(square),
                     p.x + 9,
@@ -158,35 +231,58 @@ public class BoardPanel extends JPanel {
                     || square == Board.LAST_SQUARE) {
 
                 g.setStroke(new BasicStroke(2));
-                g.drawRect(p.x + 4, p.y + 4, 92, 92);
 
-                g.setFont(new Font("SansSerif", Font.BOLD, 10));
+                g.drawRect(
+                        p.x + 4,
+                        p.y + 4,
+                        92,
+                        92
+                );
 
-                String label = square == Board.FIRST_SQUARE
-                        ? "START"
-                        : "FINISH";
+                g.setFont(
+                        new Font("SansSerif", Font.BOLD, 10)
+                );
 
-                g.drawString(label, p.x + 11, p.y + 86);
+                String label
+                        = square == Board.FIRST_SQUARE
+                                ? "START"
+                                : "FINISH";
+
+                g.drawString(
+                        label,
+                        p.x + 11,
+                        p.y + 86
+                );
             }
         }
     }
 
     private void drawBoardEvents(Graphics2D g) {
         for (Ladder ladder : ladders) {
-            Point from = center(ladder.getBottom());
-            Point to = center(ladder.getTop());
+            Point from
+                    = center(ladder.getBottom());
+
+            Point to
+                    = center(ladder.getTop());
 
             double dx = to.x - from.x;
             double dy = to.y - from.y;
-            double length = Math.hypot(dx, dy);
+
+            double length
+                    = Math.hypot(dx, dy);
 
             Graphics2D ladderGraphics
                     = (Graphics2D) g.create();
 
+            // Rotate the drawing so the ladder joins its two squares.
             ladderGraphics.translate(from.x, from.y);
-            ladderGraphics.rotate(Math.atan2(dy, dx));
 
-            Path2D rails = new Path2D.Double();
+            ladderGraphics.rotate(
+                    Math.atan2(dy, dx)
+            );
+
+            Path2D rails
+                    = new Path2D.Double();
 
             rails.moveTo(0, -12);
             rails.lineTo(length, -12);
@@ -194,12 +290,16 @@ public class BoardPanel extends JPanel {
             rails.moveTo(0, 12);
             rails.lineTo(length, 12);
 
-            // Add the rungs between the two rails.
-            for (double x = 10; x < length; x += 28) {
+            // Ladder rungs.
+            for (double x = 10;
+                    x < length;
+                    x += 28) {
+
                 rails.moveTo(x, -12);
                 rails.lineTo(x, 12);
             }
 
+            // Dark outline.
             ladderGraphics.setStroke(
                     new BasicStroke(
                             8,
@@ -207,9 +307,14 @@ public class BoardPanel extends JPanel {
                             BasicStroke.JOIN_ROUND
                     )
             );
-            ladderGraphics.setColor(new Color(119, 92, 63));
+
+            ladderGraphics.setColor(
+                    new Color(119, 92, 63)
+            );
+
             ladderGraphics.draw(rails);
 
+            // Wooden inner color.
             ladderGraphics.setStroke(
                     new BasicStroke(
                             4,
@@ -217,7 +322,11 @@ public class BoardPanel extends JPanel {
                             BasicStroke.JOIN_ROUND
                     )
             );
-            ladderGraphics.setColor(new Color(196, 166, 115));
+
+            ladderGraphics.setColor(
+                    new Color(196, 166, 115)
+            );
+
             ladderGraphics.draw(rails);
 
             ladderGraphics.dispose();
@@ -232,6 +341,7 @@ public class BoardPanel extends JPanel {
                     center(snake.getTail()),
                     SNAKES[index % SNAKES.length]
             );
+
             index++;
         }
     }
@@ -240,13 +350,15 @@ public class BoardPanel extends JPanel {
             Graphics2D g,
             Point head,
             Point tail,
-            Color color
-    ) {
-        Graphics2D snake = (Graphics2D) g.create();
+            Color color) {
+
+        Graphics2D snake
+                = (Graphics2D) g.create();
 
         snake.translate(head.x, head.y);
 
-        double length = head.distance(tail);
+        double length
+                = head.distance(tail);
 
         snake.rotate(
                 Math.atan2(
@@ -255,24 +367,29 @@ public class BoardPanel extends JPanel {
                 )
         );
 
-        double bend = Math.min(60, length * 0.24);
+        double bend
+                = Math.min(60, length * 0.24);
 
-        Path2D body = new Path2D.Double();
+        Path2D body
+                = new Path2D.Double();
 
         body.moveTo(0, 0);
+
         body.curveTo(
                 length * 0.2, bend,
                 length * 0.3, bend,
                 length * 0.5, 0
         );
+
         body.curveTo(
                 length * 0.7, -bend,
                 length * 0.8, -bend,
                 length, 0
         );
 
-        // Outline.
+        // Body outline.
         snake.setColor(color.darker());
+
         snake.setStroke(
                 new BasicStroke(
                         23,
@@ -280,10 +397,12 @@ public class BoardPanel extends JPanel {
                         BasicStroke.JOIN_ROUND
                 )
         );
+
         snake.draw(body);
 
-        // Body.
+        // Body fill.
         snake.setColor(color);
+
         snake.setStroke(
                 new BasicStroke(
                         20,
@@ -291,10 +410,14 @@ public class BoardPanel extends JPanel {
                         BasicStroke.JOIN_ROUND
                 )
         );
+
         snake.draw(body);
 
         // Stripes.
-        snake.setColor(new Color(255, 255, 235, 135));
+        snake.setColor(
+                new Color(255, 255, 235, 135)
+        );
+
         snake.setStroke(
                 new BasicStroke(
                         18,
@@ -305,12 +428,14 @@ public class BoardPanel extends JPanel {
                         0
                 )
         );
+
         snake.draw(body);
 
-        // The head stays on the square that triggers the snake.
+        // Head is placed on the square that triggers the snake.
         snake.setColor(color);
         snake.fillOval(-19, -16, 38, 32);
 
+        // Eyes.
         snake.setColor(CREAM);
         snake.fillOval(-13, -11, 11, 12);
         snake.fillOval(1, -11, 11, 12);
@@ -319,8 +444,13 @@ public class BoardPanel extends JPanel {
         snake.fillOval(-10, -8, 5, 6);
         snake.fillOval(4, -8, 5, 6);
 
-        snake.setColor(new Color(183, 80, 86));
+        // Forked tongue.
+        snake.setColor(
+                new Color(183, 80, 86)
+        );
+
         snake.setStroke(new BasicStroke(2));
+
         snake.drawLine(-17, 3, -29, 4);
         snake.drawLine(-29, 4, -34, 0);
         snake.drawLine(-29, 4, -34, 8);
@@ -333,32 +463,46 @@ public class BoardPanel extends JPanel {
             int count = 0;
             int slot = 0;
 
-            // Find how many players share this square.
+            // Find how many players are sharing this square.
             for (Player other : players) {
-                if (other.getPosition() == player.getPosition()) {
+                if (other.getPosition()
+                        == player.getPosition()) {
+
                     if (other == player) {
                         slot = count;
                     }
+
                     count++;
                 }
             }
 
-            Point p = center(player.getPosition());
+            Point p
+                    = center(player.getPosition());
 
             int x = p.x;
             int y = p.y + 5;
-            int size = count > 1 ? 37 : 52;
 
-            // Arrange up to four players inside one square.
+            int size
+                    = count > 1 ? 37 : 52;
+
+            // Place up to four players separately inside one square.
             if (count > 1) {
                 x += slot % 2 == 0 ? -22 : 22;
                 y += slot / 2 == 0 ? -17 : 21;
             }
 
-            boolean current = player == activePlayer;
+            boolean mine
+                    = player.getName().equals(ownName);
 
-            if (current) {
+            // Without a network identity, highlight the current local turn.
+            boolean highlighted
+                    = ownName == null
+                            ? player == activePlayer
+                            : mine;
+
+            if (highlighted) {
                 g.setColor(CREAM);
+
                 g.fillOval(
                         x - size / 2 - 7,
                         y - size / 2 - 7,
@@ -366,8 +510,9 @@ public class BoardPanel extends JPanel {
                         size + 14
                 );
 
-                g.setColor(new Color(161, 47, 62));
-                g.setStroke(new BasicStroke(3));
+                g.setColor(RED_RING);
+                g.setStroke(new BasicStroke(6));
+
                 g.drawOval(
                         x - size / 2 - 6,
                         y - size / 2 - 6,
@@ -384,34 +529,70 @@ public class BoardPanel extends JPanel {
                     playerColor(player.getColor())
             );
 
-            g.setFont(new Font("SansSerif", Font.BOLD, 12));
-            g.setColor(INK);
+            g.setFont(
+                    new Font(
+                            "SansSerif",
+                            Font.BOLD,
+                            mine ? 16 : 12
+                    )
+            );
 
-            String tag = "P" + (players.indexOf(player) + 1);
+            String tag
+                    = mine
+                            ? "YOU"
+                            : "P" + (players.indexOf(player) + 1);
+
+            // White badge makes our label easier to see.
+            if (mine) {
+                int width
+                        = g.getFontMetrics()
+                                .stringWidth(tag) + 12;
+
+                g.setColor(Color.WHITE);
+
+                g.fillRoundRect(
+                        x - width / 2,
+                        y + size / 2 - 1,
+                        width,
+                        21,
+                        9,
+                        9
+                );
+            }
+
+            g.setColor(
+                    mine ? RED_RING : INK
+            );
 
             g.drawString(
                     tag,
-                    x - g.getFontMetrics().stringWidth(tag) / 2,
+                    x - g.getFontMetrics()
+                            .stringWidth(tag) / 2,
                     y + size / 2 + 13
             );
         }
     }
 
-    // Used by both the board and the player sidebar.
+    // Shared with the player sidebar and setup screen.
     static Color playerColor(String color) {
         if (color == null) {
             return Color.GRAY;
         }
 
         return switch (color.toLowerCase(Locale.ROOT)) {
+
             case "red" ->
                 new Color(194, 75, 83);
+
             case "blue" ->
                 new Color(83, 139, 186);
+
             case "green" ->
                 new Color(99, 151, 112);
+
             case "yellow" ->
                 new Color(197, 157, 57);
+
             default ->
                 Color.GRAY;
         };
@@ -422,20 +603,30 @@ public class BoardPanel extends JPanel {
             int x,
             int y,
             int size,
-            Color color
-    ) {
-        Graphics2D pawn = (Graphics2D) g.create();
+            Color color) {
+
+        Graphics2D pawn
+                = (Graphics2D) g.create();
 
         pawn.translate(
                 x - size / 2.0,
                 y - size / 2.0
         );
-        pawn.scale(size / 50.0, size / 50.0);
 
-        pawn.setColor(new Color(37, 49, 39, 40));
+        pawn.scale(
+                size / 50.0,
+                size / 50.0
+        );
+
+        // Shadow beneath the pawn.
+        pawn.setColor(
+                new Color(37, 49, 39, 40)
+        );
+
         pawn.fillOval(4, 43, 43, 7);
 
-        Path2D figure = new Path2D.Double();
+        Path2D figure
+                = new Path2D.Double();
 
         figure.moveTo(19, 19);
         figure.curveTo(7, 22, 0, 32, 6, 35);
@@ -456,24 +647,38 @@ public class BoardPanel extends JPanel {
 
         pawn.setColor(color);
         pawn.fill(figure);
+
+        // Head.
         pawn.fillOval(15, 1, 21, 22);
 
         pawn.setColor(color.darker());
         pawn.drawOval(15, 1, 21, 22);
 
-        pawn.setColor(new Color(255, 255, 255, 95));
-        pawn.drawArc(18, 4, 13, 14, 70, 95);
+        // Small highlight.
+        pawn.setColor(
+                new Color(255, 255, 255, 95)
+        );
+
+        pawn.drawArc(
+                18, 4,
+                13, 14,
+                70, 95
+        );
 
         pawn.dispose();
     }
 
-    // Converts a square number into its top-left drawing coordinate.
+    // Convert a square number to its top-left board coordinate.
     private Point topLeft(int square) {
-        int row = (square - 1) / Board.GRID_SIZE;
-        int column = (square - 1) % Board.GRID_SIZE;
+        int row
+                = (square - 1) / Board.GRID_SIZE;
+
+        int column
+                = (square - 1) % Board.GRID_SIZE;
 
         if (row % 2 == 1) {
-            column = Board.GRID_SIZE - 1 - column;
+            column
+                    = Board.GRID_SIZE - 1 - column;
         }
 
         return new Point(
