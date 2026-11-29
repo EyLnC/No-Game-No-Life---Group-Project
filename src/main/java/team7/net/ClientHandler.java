@@ -10,118 +10,70 @@ import java.nio.charset.StandardCharsets;
 
 import team7.model.Player;
 
-// Handles commands from one connected player.
-public class ClientHandler implements Runnable {
+/**
+ * The connection to one player: reads their lines and writes lines back.
+ *
+ * SRP: it only moves text over the socket. What a line *means* is decided by
+ * GameRoom and the ServerCommand classes - there is no if / else-if chain of
+ * commands here any more.
+ */
+public class ClientHandler implements Runnable, ClientSession {
 
     private final Socket socket;
-    private final GameServer server;
+    private final GameRoom room;
+    private final PrintWriter out;
 
-    private PrintWriter out;
-    private Player player;
+    // Written by the room's thread, read by others -> volatile
+    private volatile Player player;
 
-    public ClientHandler(
-            Socket socket,
-            GameServer server) {
-
+    public ClientHandler(Socket socket, GameRoom room) throws IOException {
         this.socket = socket;
-        this.server = server;
+        this.room = room;
+        // Created here (not in run()) so broadcasts sent before the thread starts are not lost.
+        this.out = new PrintWriter(new OutputStreamWriter(
+                socket.getOutputStream(), StandardCharsets.UTF_8), true);
     }
 
-    Player getPlayer() {
+    @Override
+    public Player getPlayer() {
         return player;
     }
 
-    void setPlayer(Player player) {
+    @Override
+    public void setPlayer(Player player) {
         this.player = player;
     }
 
-    // Prevent two outgoing messages from mixing together.
-    synchronized void send(String line) {
-        if (out != null) {
-            out.println(line);
-        }
+    // synchronized: two threads (e.g. a broadcast and a leaderboard reply)
+    // must not mix their characters on the same line.
+    @Override
+    public synchronized void send(String line) {
+        out.println(line);
     }
 
     @Override
     public void run() {
-        try (
-                BufferedReader in = new BufferedReader(
-                        new InputStreamReader(
-                                socket.getInputStream(),
-                                StandardCharsets.UTF_8
-                        )
-                )) {
-            out = new PrintWriter(
-                    new OutputStreamWriter(
-                            socket.getOutputStream(),
-                            StandardCharsets.UTF_8
-                    ),
-                    true
-            );
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                socket.getInputStream(), StandardCharsets.UTF_8))) {
 
             String line;
-
             while ((line = in.readLine()) != null) {
-                String[] parts
-                        = Protocol.parse(line);
-
-                String command = parts[0];
-
-                if (Protocol.JOIN.equals(command)) {
-                    // JOIN|nickname|color
-                    // Older clients may omit the color.
-                    server.handleJoin(
-                            this,
-                            parts.length > 1
-                                    ? parts[1]
-                                    : "",
-                            parts.length > 2
-                                    ? parts[2]
-                                    : ""
-                    );
-
-                } else if (Protocol.START.equals(command)) {
-                    server.handleStart(this);
-
-                } else if (Protocol.ROLL.equals(command)) {
-                    server.handleRoll(this);
-
-                } else if (Protocol.CHAT.equals(command)) {
-                    server.handleChat(
-                            this,
-                            parts.length > 1
-                                    ? parts[1]
-                                    : ""
-                    );
-
-                } else if (Protocol.QUIT.equals(command)) {
+                if (Protocol.QUIT.equals(Protocol.parse(line)[0])) {
                     break;
-
-                } else {
-                    send(
-                            Protocol.line(
-                                    Protocol.ERROR,
-                                    "Unknown command: " + command
-                            )
-                    );
                 }
+                room.handle(this, line);
             }
 
-        } catch (IOException exception) {
-            System.out.println(
-                    "[server] connection lost: "
-                    + exception.getMessage()
-            );
+        } catch (IOException e) {
+            System.out.println("[server] connection lost: " + e.getMessage());
 
         } finally {
-            // Remove the player even if their connection disappeared.
-            server.handleDisconnect(this);
-
+            // Remove the player even if their connection just disappeared.
+            room.leave(this);
             try {
                 socket.close();
-
             } catch (IOException ignored) {
-                // The socket may already be closed.
+                // already closed
             }
         }
     }

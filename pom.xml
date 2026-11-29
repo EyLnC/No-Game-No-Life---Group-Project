@@ -23,6 +23,8 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- Several classes have a main(); tell spring-boot-maven-plugin which one to package. -->
+        <start-class>team7.Main</start-class>
     </properties>
 
     <dependencies>
@@ -31,6 +33,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- MariaDB JDBC driver (plain JDBC, as in week 11) -->
+        <dependency>
+            <groupId>org.mariadb.jdbc</groupId>
+            <artifactId>mariadb-java-client</artifactId>
+            <version>3.5.1</version>
         </dependency>
 
         <!-- Testing tools -->

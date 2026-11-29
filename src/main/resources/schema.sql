@@ -27,7 +27,20 @@ CREATE TABLE IF NOT EXISTS game_player (
     player_id      INT NOT NULL,
     final_position INT NOT NULL,
     final_rank     INT NOT NULL,
+    color          VARCHAR(10) NULL,          -- pawn colour in this match
     PRIMARY KEY (game_id, player_id),
     CONSTRAINT fk_gp_game   FOREIGN KEY (game_id)   REFERENCES game(id),
     CONSTRAINT fk_gp_player FOREIGN KEY (player_id) REFERENCES player(id)
+);
+
+-- Everything players typed in the chat, saved together with the match.
+-- Lobby and between-game chat belongs to the next match that is saved.
+CREATE TABLE IF NOT EXISTS chat_message (
+    id        INT AUTO_INCREMENT PRIMARY KEY,
+    game_id   INT NOT NULL,
+    player_id INT NOT NULL,
+    message   VARCHAR(310) NOT NULL,
+    sent_at   DATETIME(3) NOT NULL,
+    CONSTRAINT fk_chat_game   FOREIGN KEY (game_id)   REFERENCES game(id),
+    CONSTRAINT fk_chat_player FOREIGN KEY (player_id) REFERENCES player(id)
 );

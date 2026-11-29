@@ -10,10 +10,10 @@ token and never decides a turn. It sends a command and draws what comes back.
 
 | Message | Meaning |
 |---|---|
-| `JOIN\|nickname` | join the room. Server replies `WELCOME` + `BOARD`. |
-| `START` | start the match (needs at least 2 players). Also starts a rematch after a finish. |
+| `JOIN\|nickname\|color` | join the room with a pawn colour (`blue` `red` `green` `yellow`). Colour may be left out: you get the first free one. Server replies `WELCOME` + `BOARD`. The name `SERVER` is reserved. |
+| `START` | start the match (host only = first player in the list, needs at least 2 players). Also starts a rematch after a finish. |
 | `ROLL` | roll the dice. Rejected unless it is your turn. |
-| `CHAT\|text` | send a chat message |
+| `CHAT\|text` | send a chat message (only after `JOIN`; longer than 300 characters is cut). Text starting with `/` is a chat command, answered only to you: `/top` = leaderboard from the database. |
 | `QUIT` | leave |
 
 ## Server -> Client
@@ -40,3 +40,7 @@ token and never decides a turn. It sends a command and draws what comes back.
    `,`, because they travel inside the `PLAYERS` list.
 4. Both sides use `StandardCharsets.UTF_8` explicitly. Without it, Korean text
    arrives as `???` when the server and the client run on different machines.
+5. Server side, every client->server word maps to one `ServerCommand` class
+   (`JoinCommand`, `StartCommand`, `RollCommand`, `ChatCommand`) registered in
+   `GameRoom.createDefault()`. A new message type = a new class + one
+   `register(...)` line. See `docs/design-net-db.md`.
