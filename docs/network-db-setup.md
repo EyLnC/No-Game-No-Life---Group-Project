@@ -23,34 +23,114 @@ is chat. This proves the server works before anyone touches `GameFrame`.
 To play across two laptops, use the server machine's LAN address instead of
 `localhost` and allow inbound TCP 5050 through the firewall.
 
-## 3. Database (MariaDB / MySQL)
+## 3. Database (MariaDB)
+
+Only the person who **hosts** needs a database: the server is the only part
+that writes to it. Players who join never touch it.
+
+### 3.1 Install and start MariaDB (macOS, once)
 
 ```bash
-mysql -u root -p < src/main/resources/schema.sql
-cp src/main/resources/application-local.properties.example \
-   src/main/resources/application-local.properties
-# then edit the password in application-local.properties
+brew install mariadb
+brew services start mariadb
 ```
 
-Add the driver to `pom.xml`:
+Homebrew's MariaDB lets your macOS account in through `sudo mariadb` with no
+password, but Java connects over TCP and cannot use that. So make a small
+user just for the game.
 
-```xml
-<dependency>
-    <groupId>org.mariadb.jdbc</groupId>
-    <artifactId>mariadb-java-client</artifactId>
-    <version>3.5.1</version>
-</dependency>
+### 3.2 Create the tables and a game user
+
+```bash
+sudo mariadb < src/main/resources/schema.sql
+sudo mariadb -e "CREATE USER IF NOT EXISTS 'team7'@'localhost' IDENTIFIED BY 'pick-a-password';
+                 GRANT ALL PRIVILEGES ON snakeladder.* TO 'team7'@'localhost';"
 ```
 
-Add to `.gitignore`:
+**Already created the tables before pawn colours and chat were saved?** Run
+`src/main/resources/upgrade-color-chat.sql` once (DBeaver: open it in an SQL
+editor, Option+X). It adds `game_player.color` and the `chat_message` table, and
+is safe to run twice. A fresh `schema.sql` already includes both.
+
+### 3.3 Tell the game how to connect
+
+In Eclipse: right-click `src/main/resources` → New → File →
+`application-local.properties`, with your own password:
 
 ```
-src/main/resources/application-local.properties
+db.url=jdbc:mariadb://localhost:3306/snakeladder?connectTimeout=3000
+db.user=team7
+db.password=your-password
 ```
 
-The server records a match **once, when it finishes** — never per turn.
-If no database is reachable the server prints a warning and the game runs
-normally, so a teammate without MariaDB is never blocked.
+This file is in `.gitignore`, so it never reaches GitHub — every teammate who
+hosts makes their own.
+
+The driver (`mariadb-java-client`) is already in `pom.xml`. In Eclipse,
+right-click the project → Maven → Update Project once so it is downloaded.
+
+### 3.4 Check it
+
+Host a game. The console must print:
+
+```
+[db] connected, matches will be recorded
+```
+
+(`[db] no database, the game will not be recorded: …` means the properties
+file, the password or the server is wrong — the game still runs.)
+
+Play to the end. You should see `[db] match saved (ROOM-5050)`. Then type
+`/top` in the chat for the leaderboard, or look at the rows:
+
+```sql
+USE snakeladder;
+SELECT g.id, g.turn_count, w.nickname AS winner, g.started_at, g.ended_at
+FROM game g LEFT JOIN player w ON w.id = g.winner_id;
+
+SELECT gp.game_id, p.nickname, gp.color, gp.final_position, gp.final_rank
+FROM game_player gp JOIN player p ON p.id = gp.player_id
+ORDER BY gp.game_id, gp.final_rank;
+
+-- the chat of every saved match, in the order it was typed
+SELECT m.game_id, p.nickname, gp.color, m.message, m.sent_at
+FROM chat_message m
+JOIN player p       ON p.id = m.player_id
+LEFT JOIN game_player gp ON gp.game_id = m.game_id AND gp.player_id = m.player_id
+ORDER BY m.game_id, m.sent_at, m.id;
+```
+
+Chat is kept in memory and saved **with** the match, in the same transaction,
+so every message is linked to its `game_id`. Lobby chat and chat after a
+finish (before "Play again") belong to the next match that is saved. Chat
+commands like `/top` and server notices are not saved. If a session ends
+without any finished match, its chat is not saved.
+
+(`gp.color` can be empty for a message whose author left before the match
+ended, because they have no `game_player` row - that is why it is a
+`LEFT JOIN`.)
+
+The server writes a match **once, when it finishes** (a winner, or everyone
+else left) — never per turn — together with each player's pawn colour and
+the chat, in one transaction, on a background thread so a
+slow database never freezes the game.
+
+### 3.5 Running the server from the terminal with the database
+
+`target/classes` alone does not contain the driver, so add its jar
+(Maven stores it in `~/.m2` after the first build):
+
+```bash
+java -cp "target/classes:$HOME/.m2/repository/org/mariadb/jdbc/mariadb-java-client/3.5.1/mariadb-java-client-3.5.1.jar" \
+     team7.net.GameServer 5050
+```
+
+### 3.6 Tests
+
+`src/test/java` has JUnit tests for the server (no network needed), a real
+socket game, and the DAO. `GameDaoTest` uses the real database from your
+properties file and only touches nicknames starting with `it_`; without a
+database it is skipped, not failed.
 
 ## 4. Playing with the GUI
 

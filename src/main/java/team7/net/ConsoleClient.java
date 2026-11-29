@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
  *   java team7.net.ConsoleClient localhost 5050 Eya
  *
  * Type: start, roll, or any other text to chat. Type quit to leave.
+ * Chat commands: /top shows the leaderboard (needs the database).
  */
 public class ConsoleClient implements ServerMessageListener {
 
