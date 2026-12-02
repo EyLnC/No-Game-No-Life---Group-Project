@@ -10,26 +10,20 @@ import java.nio.charset.StandardCharsets;
 
 import team7.model.Player;
 
-/**
- * The connection to one player: reads their lines and writes lines back.
- *
- * SRP: it only moves text over the socket. What a line *means* is decided by
- * GameRoom and the ServerCommand classes - there is no if / else-if chain of
- * commands here any more.
- */
+//The connection to one player: reads their lines and writes lines back
 public class ClientHandler implements Runnable, ClientSession {
 
     private final Socket socket;
     private final GameRoom room;
     private final PrintWriter out;
 
-    // Written by the room's thread, read by others -> volatile
+    // Written by the room's thread and read by others 
     private volatile Player player;
 
     public ClientHandler(Socket socket, GameRoom room) throws IOException {
         this.socket = socket;
         this.room = room;
-        // Created here (not in run()) so broadcasts sent before the thread starts are not lost.
+        // Created here (not in run()) so broadcasts sent before the thread starts are not lost
         this.out = new PrintWriter(new OutputStreamWriter(
                 socket.getOutputStream(), StandardCharsets.UTF_8), true);
     }
@@ -44,8 +38,8 @@ public class ClientHandler implements Runnable, ClientSession {
         this.player = player;
     }
 
-    // synchronized: two threads (e.g. a broadcast and a leaderboard reply)
-    // must not mix their characters on the same line.
+    // synchronized: two threads (like a broadcast and a leaderboard reply)
+    //must not mix their characters on the same line
     @Override
     public synchronized void send(String line) {
         out.println(line);
