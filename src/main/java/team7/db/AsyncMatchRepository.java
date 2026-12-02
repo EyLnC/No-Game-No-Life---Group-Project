@@ -5,17 +5,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Saves matches on a background thread.
- *
- * Why: the server handles every message inside one synchronized block. If the
- * INSERTs ran there, a slow or unreachable database would freeze every player
- * until it answered.
- *
- * Pattern: Decorator. It implements MatchRepository AND wraps another
- * MatchRepository, adding one behaviour (run in the background) without
- * changing GameDao. OCP: GameDao stays closed; the new behaviour is a new class.
- */
+// Saves matches on a background thread
 public final class AsyncMatchRepository implements MatchRepository {
 
     private final MatchRepository inner;
@@ -46,8 +36,8 @@ public final class AsyncMatchRepository implements MatchRepository {
         });
     }
 
-    // Reading needs the answer, so it just passes through.
-    // Callers that must not block run it on their own thread (see LeaderboardCommand).
+    // Reading needs the answer so it just passes through
+    // Callers that must not block run it on their own thread (see LeaderboardCommand)
     @Override
     public List<LeaderboardRow> findTopPlayers(int limit) throws SQLException {
         return inner.findTopPlayers(limit);
