@@ -7,18 +7,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/**
- * Opens connections to the MariaDB database.
- *
- * Settings are read from src/main/resources/application-local.properties,
- * which is NOT committed (it is in .gitignore). Each host creates it with
- * db.url, db.user and db.password - see docs/network-db-setup.md section 3.3.
- *
- * Pattern: Singleton. The settings file is read once and shared.
- * We use the "holder" idiom: the JVM creates Holder.INSTANCE the first time
- * getInstance() runs, and class loading is thread-safe, so two server threads
- * can never create two connectors (the race the lazy if-null version has).
- */
+//Opens connections to the MariaDB database
 public final class DatabaseConnector implements ConnectionProvider {
 
     private static final String CONFIG_FILE = "/application-local.properties";
