@@ -8,12 +8,7 @@ import java.util.Set;
 import team7.model.GameState;
 import team7.model.Player;
 
-/**
- * JOIN|nickname|color  (older clients may leave out the color)
- *
- * Validates the request, picks a pawn colour, adds the player to the game and
- * sends them the board.
- */
+//JOIN|nickname|color  
 final class JoinCommand implements ServerCommand {
 
     static final List<String> PAWN_COLORS = List.of("blue", "red", "green", "yellow");
@@ -46,8 +41,7 @@ final class JoinCommand implements ServerCommand {
             name = "Player " + (index + 1);
         }
 
-        // Chat lines from "SERVER" are drawn as system notices,
-        // so a player with that name could fake them.
+        // Chat lines from "SERVER" are drawn as system notices, so a player with that name could fake them
         if (name.equalsIgnoreCase(Protocol.SERVER_NAME)) {
             sender.send(ServerMessages.error("That name is reserved. Choose another one."));
             return;
@@ -71,14 +65,14 @@ final class JoinCommand implements ServerCommand {
         sender.setPlayer(player);
         sender.send(ServerMessages.welcome(index, player));
 
-        // All clients must draw the same random board.
+        // All clients must draw the same random board
         sender.send(ServerMessages.board(room.game().getBoard()));
 
         room.broadcast(ServerMessages.players(room.game().getPlayers()));
         room.broadcast(ServerMessages.notice(player.getName() + " joined."));
     }
 
-    /** The requested colour if it is free, the first free one if none was asked for, else null. */
+    // The requested colour if it is free, the first free one if none was asked for, else null
     static String chooseColor(String requested, List<Player> players) {
         Set<String> used = new HashSet<>();
         for (Player joined : players) {
