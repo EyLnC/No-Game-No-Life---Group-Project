@@ -4,7 +4,7 @@ import team7.model.GameState;
 import team7.model.Player;
 import team7.service.GameService;
 
-/** ROLL: only the current player may roll; the server rolls and moves. */
+//ROLL: only the current player may roll, the server rolls and moves
 final class RollCommand implements ServerCommand {
 
     @Override
