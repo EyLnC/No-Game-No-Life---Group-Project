@@ -5,14 +5,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/**
- * A keyboard client used to test the server before the GUI is wired up.
- *
- *   java team7.net.ConsoleClient localhost 5050 Eya
- *
- * Type: start, roll, or any other text to chat. Type quit to leave.
- * Chat commands: /top shows the leaderboard (needs the database).
- */
+//A keyboard client used to test the server before the GUI is wired up
 public class ConsoleClient implements ServerMessageListener {
 
     private GameClient client;
@@ -22,18 +15,18 @@ public class ConsoleClient implements ServerMessageListener {
         String[] p = Protocol.parse(line);
         switch (p[0]) {
             case Protocol.WELCOME -> System.out.println("You are " + p[2] + " (" + p[3] + ")");
-            case Protocol.BOARD   -> System.out.println("Ladders " + p[1] + " | Snakes " + p[2]);
+            case Protocol.BOARD -> System.out.println("Ladders " + p[1] + " | Snakes " + p[2]);
             case Protocol.PLAYERS -> System.out.println("Players: " + p[1]);
-            case Protocol.BEGIN   -> System.out.println("Game started. First turn: " + p[1]);
-            case Protocol.TURN    -> System.out.println(p[1] + " rolled " + p[2] + " : " + p[3]
+            case Protocol.BEGIN  -> System.out.println("Game started. First turn: " + p[1]);
+            case Protocol.TURN -> System.out.println(p[1] + " rolled " + p[2] + " : " + p[3]
                                         + " -> " + p[4] + " (" + p[5] + ")"
                                         + (p[6].isEmpty() ? "" : " | next: " + p[6]));
             case Protocol.CURRENT -> System.out.println("Turn passes to " + p[1]);
             case Protocol.RANKING -> System.out.println("Final ranking: " + p[1]);
-            case Protocol.CHAT    -> System.out.println("[" + p[1] + "] " + p[2]);
-            case Protocol.LEAVE   -> System.out.println(p[1] + " left.");
-            case Protocol.ERROR   -> System.out.println("! " + p[1]);
-            default               -> System.out.println(line);
+            case Protocol.CHAT  -> System.out.println("[" + p[1] + "] " + p[2]);
+            case Protocol.LEAVE -> System.out.println(p[1] + " left.");
+            case Protocol.ERROR  -> System.out.println("! " + p[1]);
+            default -> System.out.println(line);
         }
     }
 
