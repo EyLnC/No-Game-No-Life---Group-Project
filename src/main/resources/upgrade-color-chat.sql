@@ -1,8 +1,3 @@
--- Team 7 : run ONCE on a database created with the older schema.sql
--- (before pawn colours and chat were stored). Safe to run twice.
---   DBeaver: open this file in an SQL editor on the connection, Option+X
---   Terminal: sudo mariadb < src/main/resources/upgrade-color-chat.sql
-
 USE snakeladder
 
 ALTER TABLE game_player ADD COLUMN IF NOT EXISTS color VARCHAR(10) NULL;
