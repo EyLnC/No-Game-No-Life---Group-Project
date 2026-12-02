@@ -11,15 +11,7 @@ import java.util.Collections;
 
 import team7.db.MatchRepositoryFactory;
 
-/**
- * The network door of the game: opens the port and gives every player
- * their own ClientHandler thread.
- *
- * SRP: this class is only about sockets and threads now. The game itself lives
- * in GameRoom, the commands in ServerCommand classes, the wire format in
- * ServerMessages and the database in MatchRecorder / team7.db.
- * (It used to do all of that in 713 lines.)
- */
+//opens the port and gives every player their own ClientHandler thread
 public class GameServer {
 
     public static final int DEFAULT_PORT = 5050;
@@ -28,7 +20,7 @@ public class GameServer {
     private volatile ServerSocket serverSocket;
     private int connectionCount;
 
-    /** DIP: the room is passed in, so a test can hand in its own. */
+    // the room is passed in, so a test can hand in its own
     public GameServer(GameRoom room) {
         if (room == null) {
             throw new IllegalArgumentException("room cannot be null");
@@ -36,12 +28,12 @@ public class GameServer {
         this.room = room;
     }
 
-    /** A server with the normal commands, recording to MariaDB if it is reachable. */
+    // A server with the normal commands, recording to MariaDB if reachable
     public static GameServer createDefault(int port) {
         return new GameServer(GameRoom.createDefault(MatchRepositoryFactory.create(), "ROOM-" + port));
     }
 
-    // Used when starting a separate server from the terminal. Blocks.
+    // Used when starting a separate server from the terminal and blocks
     public void start(int port) throws IOException {
         serverSocket = new ServerSocket(port);
         System.out.println("[server] waiting for players on port " + port);
@@ -53,7 +45,7 @@ public class GameServer {
         return createDefault(port).listenInBackground(port);
     }
 
-    /** Opens the port now (so errors show immediately) and accepts players on a daemon thread. */
+    // Opens the port now (so errors show immediately) and accepts players on a daemon thread
     public GameServer listenInBackground(int port) throws IOException {
         serverSocket = new ServerSocket(port);
 
@@ -65,7 +57,7 @@ public class GameServer {
         return this;
     }
 
-    /** The real port (useful when started on port 0 in a test). */
+    // The real port (useful when started on port 0 in a test)
     public int getPort() {
         return serverSocket.getLocalPort();
     }
@@ -97,7 +89,7 @@ public class GameServer {
         }
     }
 
-    // Find a local network address to show in the host's lobby.
+    // Find a local network address to show in the host's lobby
     public static String lanAddress() {
         try {
             for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
