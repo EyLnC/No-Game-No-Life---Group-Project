@@ -15,13 +15,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * Talks to the real MariaDB from application-local.properties.
- * Skipped (not failed) on a laptop without a database.
- *
- * Uses nicknames starting with "it_" and deletes them afterwards, so it never
- * touches rows from real games.
- */
+//Talks to the real MariaDB from application-local.properties
+//Skipped (not failed) on a laptop without a database
 class GameDaoTest {
 
     private final ConnectionProvider db = DatabaseConnector.getInstance();
