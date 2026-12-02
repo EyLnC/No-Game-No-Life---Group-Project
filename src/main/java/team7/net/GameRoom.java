@@ -12,20 +12,7 @@ import team7.model.GameState;
 import team7.model.Player;
 import team7.service.GameService;
 
-/**
- * The shared game everyone on the server is playing.
- * Clients request actions; the room decides the results (server-authoritative).
- *
- * SRP: this class owns "who is in the room and what the game state is".
- *   - Sockets and threads    -> GameServer / ClientHandler
- *   - Each request type      -> one ServerCommand class
- *   - Wire format            -> ServerMessages
- *   - Statistics + database  -> MatchRecorder
- *
- * Thread safety: every client has its own thread, so handle() and leave() are
- * synchronized. Only one command runs at a time, exactly like the old
- * synchronized handleXxx() methods in GameServer.
- */
+//The shared game everyone on the server plays
 public class GameRoom {
 
     private final GameService game;
@@ -36,7 +23,7 @@ public class GameRoom {
 
     private final Map<String, ServerCommand> commands = new HashMap<>();
 
-    /** DIP: the game and the recorder are passed in (constructor injection). */
+    //the game and the recorder are passed in 
     public GameRoom(GameService game, MatchRecorder recorder) {
         if (game == null || recorder == null) {
             throw new IllegalArgumentException("game and recorder are required");
@@ -45,17 +32,13 @@ public class GameRoom {
         this.recorder = recorder;
     }
 
-    /**
-     * Composition root: the one place that decides which commands exist.
-     * Adding a command to the game = one more register(...) line here.
-     */
+    //Composition root: the one place that decides which commands exist.
     public static GameRoom createDefault(MatchRepository repository, String roomCode) {
         GameRoom room = new GameRoom(new GameService(), new MatchRecorder(repository, roomCode));
-
-        // Chat commands typed as "/name" in the chat box. Works in the GUI with no GUI changes.
-        Map<String, ServerCommand> slashCommands = Map.of(
-                "/top", new LeaderboardCommand(repository, 5, ForkJoinPool.commonPool()));
-
+        
+        // Chat commands typed as "/name" in the chat box
+        Map<String, ServerCommand> slashCommands = Map.of("/top", 
+                                new LeaderboardCommand(repository, 5, ForkJoinPool.commonPool()));
         room.register(Protocol.JOIN, new JoinCommand());
         room.register(Protocol.START, new StartCommand());
         room.register(Protocol.ROLL, new RollCommand());
@@ -67,15 +50,12 @@ public class GameRoom {
         commands.put(protocolWord, command);
     }
 
-    // --------------------------------------------------
     // Called by the network layer
-    // --------------------------------------------------
-
     public void connect(ClientSession session) {
         sessions.add(session);
     }
 
-    /** One received line: look up its command and run it. */
+    // One received line: look up its command and run it
     public synchronized void handle(ClientSession sender, String line) {
         String[] parts = Protocol.parse(line);
         String word = parts[0];
@@ -90,7 +70,7 @@ public class GameRoom {
         try {
             command.execute(this, sender, args);
         } catch (RuntimeException e) {
-            // A bug in one command must not kill this player's connection thread.
+            // A bug in one command must not kill this player's connection thread
             System.out.println("[server] " + word + " failed: " + e);
             sender.send(ServerMessages.error("Server error: " + e.getMessage()));
         }
@@ -115,17 +95,15 @@ public class GameRoom {
         broadcast(ServerMessages.players(game.getPlayers()));
 
         if (game.getState() == GameState.PLAYING && game.getCurrentPlayer() != null) {
-            // The turn can move without a dice roll when someone leaves.
+            
+            // The turn can move without a dice roll when someone leaves
             broadcast(ServerMessages.current(game.getCurrentPlayer().getName()));
         } else if (game.getState() == GameState.FINISHED) {
             finishMatch();
         }
     }
 
-    // --------------------------------------------------
-    // Used by the commands (always inside handle(), so under the lock)
-    // --------------------------------------------------
-
+    // Used by the commands 
     GameService game() {
         return game;
     }
@@ -140,7 +118,7 @@ public class GameRoom {
         }
     }
 
-    /** Announces the ranking and stores the match, once per match. */
+    // Announces the ranking and stores the match, once per match
     void finishMatch() {
         if (!recorder.markFinished()) {
             return;
