@@ -2,7 +2,7 @@ package team7.net;
 
 import team7.model.Player;
 
-/** START: the host (first player in the list) starts the match or a rematch. */
+// START: the host starts the match or a rematch
 final class StartCommand implements ServerCommand {
 
     @Override
@@ -19,8 +19,7 @@ final class StartCommand implements ServerCommand {
         }
 
         try {
-            // GameService checks the minimum player count
-            // and refuses a start while already playing.
+            // GameService checks the minimum player count and refuses a start while already playing
             room.game().startGame();
         } catch (RuntimeException e) {
             sender.send(ServerMessages.error(e.getMessage()));
