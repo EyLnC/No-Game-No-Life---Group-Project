@@ -22,14 +22,11 @@ import team7.model.GameState;
 import team7.model.Player;
 import team7.service.GameService;
 
-/**
- * Tests the server logic with no sockets at all: FakeSession stands in for a
- * connected client. This is only possible because GameRoom depends on the
- * ClientSession and MatchRepository interfaces (DIP).
- */
+//Tests the server logic with no sockets at all: FakeSession stands in for a connected client. 
+ //This is only possible because GameRoom depends on the ClientSession and MatchRepository interfaces 
 class GameRoomTest {
 
-    /** A pretend client that just remembers what the server sent it. */
+    // A pretend client that just remembers what the server sent it
     static class FakeSession implements ClientSession {
         final List<String> received = new ArrayList<>();
         private Player player;
@@ -58,7 +55,7 @@ class GameRoomTest {
         }
     }
 
-    /** A pretend database that keeps saved matches in a list. */
+    // A pretend database that keeps saved matches in a list
     static class FakeRepository implements MatchRepository {
         final List<MatchRecord> saved = new ArrayList<>();
         List<LeaderboardRow> top = List.of();
@@ -88,7 +85,8 @@ class GameRoomTest {
         room.register(Protocol.JOIN, new JoinCommand());
         room.register(Protocol.START, new StartCommand());
         room.register(Protocol.ROLL, new RollCommand());
-        // Runnable::run = answer immediately on this thread, so the test can check it.
+        
+        // Runnable::run = answer immediately on this thread so the test can check it.
         room.register(Protocol.CHAT, new ChatCommand(
                 Map.of("/top", new LeaderboardCommand(repository, 5, Runnable::run))));
         return room;
@@ -102,7 +100,6 @@ class GameRoomTest {
     }
 
     // ---------- joining ----------
-
     @Test
     void joinSendsWelcomeAndBoard() {
         FakeSession eya = join("Eya", "blue");
@@ -154,7 +151,6 @@ class GameRoomTest {
     }
 
     // ---------- starting and rolling ----------
-
     @Test
     void onlyHostCanStart() {
         join("Eya", "blue");
@@ -189,7 +185,6 @@ class GameRoomTest {
     }
 
     // ---------- chat ----------
-
     @Test
     void chatReachesEveryoneWithSenderName() {
         FakeSession eya = join("Eya", "blue");
@@ -254,7 +249,7 @@ class GameRoomTest {
 
     // ---------- finishing and recording ----------
 
-    /** Rolls for whoever's turn it is until the match ends. */
+    // Rolls for whoever's turn it is until the match ends
     private void playToTheEnd(Map<String, FakeSession> byName) {
         for (int i = 0; i < 20_000 && room.game().getState() == GameState.PLAYING; i++) {
             String current = room.game().getCurrentPlayer().getName();
@@ -283,12 +278,12 @@ class GameRoomTest {
         for (MatchRecord.Standing s : record.standings()) {
             assertTrue(s.rank() >= 1 && s.rank() <= 3, "everyone is ranked: " + s);
         }
-        // The winner is the one ranked 1 and stands on 100.
+        // The winner is the one ranked 1 and stands on 100
         MatchRecord.Standing first = record.standings().stream().filter(s -> s.rank() == 1).findFirst().orElseThrow();
         assertEquals(record.winnerName(), first.playerName());
         assertEquals(100, first.finalPosition());
 
-        // Every client saw exactly one ranking.
+        // Every client saw exactly one ranking
         for (FakeSession s : byName.values()) {
             assertEquals(1, s.count(Protocol.RANKING));
         }
@@ -300,10 +295,10 @@ class GameRoomTest {
         byName.put("Eya", join("Eya", "yellow"));
         byName.put("Sarah", join("Sarah", "red"));
 
-        room.handle(byName.get("Sarah"), "CHAT|lobby hi");        // before START: belongs to this match
+        room.handle(byName.get("Sarah"), "CHAT|lobby hi");  // before START: belongs to this match
         room.handle(byName.get("Eya"), "START");
         room.handle(byName.get("Eya"), "CHAT|안녕하세요");
-        room.handle(byName.get("Eya"), "CHAT|/top");              // command: answered, not saved
+        room.handle(byName.get("Eya"), "CHAT|/top");   // command: answered and not saved
         playToTheEnd(byName);
 
         MatchRecord record = repository.saved.get(0);
@@ -346,7 +341,7 @@ class GameRoomTest {
         room.handle(byName.get("Eya"), "START");
         playToTheEnd(byName);
 
-        room.handle(byName.get("Eya"), "START");   // "Play again"
+        room.handle(byName.get("Eya"), "START"); // "Play again"
         playToTheEnd(byName);
 
         assertEquals(2, repository.saved.size());
