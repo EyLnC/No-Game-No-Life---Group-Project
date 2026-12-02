@@ -15,14 +15,12 @@ import org.junit.jupiter.api.Test;
 
 import team7.service.GameService;
 
-/**
- * End-to-end over real sockets on localhost: the same GameClient class the GUI
- * uses, against a real GameServer. Port 0 = "any free port", so it never
- * clashes with a server you are running yourself on 5050.
- */
+//End-to-end over real sockets on localhost: the same GameClient class the GUI uses, against a real GameServer. 
+ //Port 0 = "any free port", so it never clashes with a running server 
+ 
 class NetworkGameTest {
 
-    /** Collects every line a client receives. */
+    // Collects every line a client receives
     static class Inbox implements ServerMessageListener {
         final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
         final List<String> all = new CopyOnWriteArrayList<>();
@@ -39,7 +37,7 @@ class NetworkGameTest {
             disconnected = true;
         }
 
-        /** Next chat line from a player (skips "X joined." notices). */
+        // Next chat line from a player 
         String awaitPlayerChat() throws InterruptedException {
             String chat;
             do {
@@ -48,7 +46,7 @@ class NetworkGameTest {
             return chat;
         }
 
-        /** Waits for the next line starting with the given command. */
+        // Waits for the next line starting with the given command
         String await(String command) throws InterruptedException {
             while (true) {
                 String line = lines.poll(5, TimeUnit.SECONDS);
