@@ -12,14 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * All SQL for the game lives here (SRP: this class only talks to the database).
- * Every statement is a PreparedStatement, so values are bound rather than glued
- * into the query text.
- *
- * DIP: connections come from the ConnectionProvider passed to the constructor
- * (constructor injection), not from a hard-coded static call.
- */
+//All SQL for the game lives here (SRP: this class only talks to the database).
 public class GameDao implements MatchRepository {
 
     private static final String SELECT_PLAYER =
@@ -56,7 +49,7 @@ public class GameDao implements MatchRepository {
         this.connections = connections;
     }
 
-    /** Looks the nickname up, inserting it the first time it is seen. */
+    // Looks the nickname up then inserting it the first time it is seen
     int findOrCreatePlayer(Connection conn, String nickname) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(SELECT_PLAYER)) {
             ps.setString(1, nickname);
@@ -79,10 +72,7 @@ public class GameDao implements MatchRepository {
         throw new SQLException("Could not create the player " + nickname);
     }
 
-    /**
-     * Writes one finished match: the game row, one row per player and the chat.
-     * All of it in a single transaction, so a half-saved match is impossible.
-     */
+    //Writes one finished match: the game row
     @Override
     public void saveMatch(MatchRecord match) throws SQLException {
         // try-with-resources closes the connection even if commit or rollback fails
@@ -169,7 +159,7 @@ public class GameDao implements MatchRepository {
         }
     }
 
-    /** Leaderboard: who has won the most games. */
+    //Leaderboard: who has won the most games
     @Override
     public List<LeaderboardRow> findTopPlayers(int limit) throws SQLException {
         List<LeaderboardRow> rows = new ArrayList<>();
