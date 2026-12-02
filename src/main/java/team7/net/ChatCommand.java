@@ -7,18 +7,11 @@ import java.util.TreeSet;
 
 import team7.model.Player;
 
-/**
- * CHAT|text
- *
- * Normal text is broadcast to everyone with the sender's name.
- * Text starting with "/" is a chat command (e.g. "/top") and is answered
- * only to the sender (and is not saved). Normal messages are also handed to
- * MatchRecorder, which stores them with the match. The chat commands are injected as a Map, so adding one
- * does not touch this class (OCP) - it reuses the same ServerCommand interface.
- */
+//Normal text is broadcast to everyone with the sender's name.
+//Text starting with "/" is a chat command (e.g. "/top") and is answered
 final class ChatCommand implements ServerCommand {
 
-    /** Long enough for a sentence, short enough that one player cannot flood the panel. */
+    // Long enough for a sentence, short enough that one player cannot flood the panel
     static final int MAX_LENGTH = 300;
 
     private final Map<String, ServerCommand> slashCommands;
@@ -64,7 +57,7 @@ final class ChatCommand implements ServerCommand {
         command.execute(room, sender, rest);
     }
 
-    /** Cuts by characters (code points), so a Korean syllable or an emoji is never split in half. */
+    // Cuts by characters (code points), so a Korean syllable or an emoji is never split in half
     static String shorten(String text) {
         if (text.codePointCount(0, text.length()) <= MAX_LENGTH) {
             return text;
