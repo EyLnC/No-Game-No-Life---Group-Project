@@ -9,10 +9,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
-/**
- * The client half of the connection. Knows nothing about Swing, so the same
- * class works for the console client and for a web layer.
- */
+//the same class works for the console client and for a web layer
 public class GameClient {
 
     private final Socket socket;
@@ -21,7 +18,7 @@ public class GameClient {
     private volatile boolean running = true;
 
     public GameClient(String host, int port, ServerMessageListener listener) throws IOException {
-        // 5-second limit: a wrong IP fails quickly instead of freezing for a minute.
+        // 5-second limit: a wrong IP fails quickly instead of freezing for a minute
         this.socket = new Socket();
         socket.connect(new InetSocketAddress(host, port), 5000);
         this.listener = listener;
