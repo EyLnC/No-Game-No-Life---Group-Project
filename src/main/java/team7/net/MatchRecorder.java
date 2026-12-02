@@ -10,16 +10,7 @@ import team7.db.MatchRepository;
 import team7.model.Player;
 import team7.service.GameService;
 
-/**
- * Keeps the statistics and the chat of the current match and stores them when it ends.
- *
- * SRP: "what happened in this match and saving it" used to be fields and a
- * 70-line method inside GameServer. GameServer no longer knows MatchRecord exists.
- * DIP: it saves through MatchRepository, so it works the same with MariaDB,
- * with no database, or with a fake in a test.
- *
- * Not synchronized: GameRoom only calls it while holding its own lock.
- */
+//Keeps the statistics and the chat of the current match and stores them when it ends
 public class MatchRecorder {
 
     private final MatchRepository repository;
@@ -28,11 +19,11 @@ public class MatchRecorder {
     private LocalDateTime startedAt;
     private int turnCount;
 
-    // Prevents saving the same match twice (a roll and a disconnect can both end it).
+    // Prevents saving the same match twice (a roll and a disconnect can both end it)
     private boolean finished;
 
-    // Player chat since the last saved match (lobby chat included).
-    // Kept in memory and written in the same transaction as the match.
+    // Player chat since the last saved match (lobby chat included)
+    // Kept in memory and written in the same transaction as the match
     static final int MAX_CHAT_LINES = 1000;
     private final List<MatchRecord.ChatLine> chatLog = new ArrayList<>();
 
@@ -44,7 +35,7 @@ public class MatchRecorder {
         this.roomCode = roomCode;
     }
 
-    /** Called on START, and again on every rematch. */
+    // Called on START and again on every rematch
     public void matchStarted() {
         startedAt = LocalDateTime.now();
         turnCount = 0;
@@ -55,7 +46,7 @@ public class MatchRecorder {
         turnCount++;
     }
 
-    /** Remembers one player chat message until the match is saved. */
+    // Remembers one player chat message until the match is saved
     public void chatSent(String playerName, String message) {
         if (chatLog.size() >= MAX_CHAT_LINES) {
             chatLog.remove(0);   // keep memory bounded if nobody ever finishes a match
@@ -67,7 +58,7 @@ public class MatchRecorder {
         return List.copyOf(chatLog);
     }
 
-    /** True the first time only; false if this match was already finished. */
+    // True the first time only, false if this match was already finished
     public boolean markFinished() {
         if (finished) {
             return false;
@@ -84,15 +75,15 @@ public class MatchRecorder {
         return repository;
     }
 
-    /** Builds the record from the final game state and hands it to the repository. */
+    // Builds the record from the final game state and hands it to the repository
     public void save(GameService game) {
         MatchRecord record = buildRecord(game);
-        // The chat now belongs to this match; the next match starts a fresh log.
+        // The chat now belongs to this match, the next match starts a fresh log
         chatLog.clear();
         try {
             repository.saveMatch(record);
         } catch (SQLException | RuntimeException e) {
-            // A broken database must never break the game.
+            // A broken database must never break the game
             System.out.println("[server] could not save the match: " + e.getMessage());
         }
     }
