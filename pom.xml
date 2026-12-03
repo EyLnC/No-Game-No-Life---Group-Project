@@ -29,11 +29,11 @@
 
     <dependencies>
 
-        <!-- Spring Boot Web and REST API -->
+        <!-- Spring Boot Web and REST API
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
+        </dependency> -->
 
         <!-- MariaDB JDBC driver  -->
         <dependency>

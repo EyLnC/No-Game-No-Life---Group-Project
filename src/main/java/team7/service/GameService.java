@@ -52,7 +52,7 @@ public class GameService {
                 DEFAULT_MAX_PLAYERS);
     }
 
-    // Creates a game using dependency injection, objects are passed ib
+    // Creates a game using dependency injection, objects are passed in
     public GameService(
             Board board,
             DiceService diceService,
@@ -110,7 +110,7 @@ public class GameService {
                     "The game already has the maximum number of players.");
         }
 
-        // colors fot the GUI token
+        // colors for the GUI token
         if (PawnColor.fromId(player.getColor()).isEmpty()) {
             throw new IllegalArgumentException("Unknown pawn color");
         }
@@ -241,7 +241,7 @@ public class GameService {
 
     }
 
-    // number pf players who have not reached FINISH and are still in the game
+    // number of players who have not reached FINISH and are still in the game
     private int countActivePlayers() {
         int count = 0;
         for (Player p : players) {
