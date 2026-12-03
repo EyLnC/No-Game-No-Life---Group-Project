@@ -15,17 +15,14 @@ final class RollCommand implements ServerCommand {
             return;
         }
 
-        if (room.game().getState() != GameState.PLAYING) {
-            sender.send(ServerMessages.error("The game is not running."));
+        GameService.TurnResult result;
+        try {
+            // GameService performs the state and turn-owner checks atomically.
+            result = room.game().playTurn(player);
+        } catch (IllegalStateException e) {
+            sender.send(ServerMessages.error(e.getMessage()));
             return;
         }
-
-        if (!player.equals(room.game().getCurrentPlayer())) {
-            sender.send(ServerMessages.error("It is not your turn."));
-            return;
-        }
-
-        GameService.TurnResult result = room.game().playTurn();
         room.recorder().turnPlayed();
 
         room.broadcast(ServerMessages.turn(result));

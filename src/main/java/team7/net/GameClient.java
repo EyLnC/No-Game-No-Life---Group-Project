@@ -45,7 +45,12 @@ public class GameClient {
         }
     }
 
-    public void send(String line) {
+    // A GUI action and the reader/cleanup thread may touch the client at the
+    // same time. Serialize complete protocol lines and ignore late sends.
+    public synchronized void send(String line) {
+        if (!running || line == null) {
+            return;
+        }
         out.println(line);
     }
 
@@ -76,9 +81,12 @@ public class GameClient {
         send(Protocol.line(Protocol.CHAT, Protocol.sanitize(text)));
     }
 
-    public void close() {
-        running = false;
-        send(Protocol.QUIT);
+    public synchronized void close() {
+        if (running) {
+            // Send QUIT before changing running, because send() rejects late commands.
+            out.println(Protocol.QUIT);
+            running = false;
+        }
         try {
             socket.close();
         } catch (IOException ignored) {

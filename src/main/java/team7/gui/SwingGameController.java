@@ -191,7 +191,9 @@ final class SwingGameController {
                 return;
             }
 
-            GameService.TurnResult result = localGame.playTurn();
+            // In local mode the shared window acts for whoever owns the current turn.
+            GameService.TurnResult result =
+                    localGame.playTurn(localGame.getCurrentPlayer());
 
             showTurn(
                     result.playerName(),
