@@ -3,10 +3,6 @@ package team7.service;
 import team7.model.Board;
 import team7.model.TurnEvent;
 
-/* Can be expanded/changed:
-check of event square type and event type
-*/
-
 //Checks what happens in the game
 //when a player lands on a square
 public class BoardEventService {
