@@ -85,7 +85,7 @@ Right-click team7.Main → Run As → Java Application
 git clone https://github.com/EyLnC/No-Game-No-Life---Group-Project.git
 cd No-Game-No-Life---Group-Project
 mvn package
-java -jar target/<your-jar-name>.jar
+java -jar target/snakes-and-ladder.jar
 ```
 
 <!-- ✏️ Replace <your-jar-name> after running mvn package, or link a ready-made .jar from the Releases page -->
