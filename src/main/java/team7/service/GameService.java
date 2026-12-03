@@ -165,9 +165,6 @@ public class GameService {
 
         int attemptedPosition = oldPosition + diceValue;
 
-        // saved because currentPlayerIndex changes in moveToNextPlayer()
-        int playerIndex = currentPlayerIndex;
-
         String nextPlayerName;
         int finalPosition;
         TurnEvent eventType;
@@ -219,10 +216,8 @@ public class GameService {
         // for GUI what happened in one object
         return new TurnResult(
                 currentPlayer.getName(),
-                playerIndex,
                 diceValue,
                 oldPosition,
-                attemptedPosition,
                 finalPosition,
                 eventType,
                 state,
@@ -335,10 +330,8 @@ public class GameService {
     // Stores the result of one turn for GUI usage
     public record TurnResult(
             String playerName,
-            int playerIndex,
             int diceValue,
             int oldPosition,
-            int attemptedPosition,
             int finalPosition,
             TurnEvent eventType,
             GameState gameState,
