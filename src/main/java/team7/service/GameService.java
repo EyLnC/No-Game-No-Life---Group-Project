@@ -154,15 +154,26 @@ public class GameService {
         state = GameState.PLAYING;
     }
 
-    // Plays one turn.
+    // Plays one turn for the player who sent the request.
+    // The authorization check and the state change happen under the same lock.
     // roll->move->none/snake/ladder/overshoot->ranking->next player
-    public synchronized TurnResult playTurn() {
+    public synchronized TurnResult playTurn(Player requestedPlayer) {
         if (state != GameState.PLAYING) {
             throw new IllegalStateException(
                     "The game is not currently playing.");
         }
 
         Player currentPlayer = players.get(currentPlayerIndex);
+
+        if (requestedPlayer == null || requestedPlayer != currentPlayer) {
+            throw new IllegalStateException("It is not your turn.");
+        }
+
+        return playTurnInternal(currentPlayer);
+    }
+
+    // The caller has already been authorized by playTurn(Player).
+    private TurnResult playTurnInternal(Player currentPlayer) {
 
         int oldPosition = currentPlayer.getPosition();
 
