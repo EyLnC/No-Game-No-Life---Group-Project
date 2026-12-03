@@ -29,6 +29,7 @@ final class StartCommand implements ServerCommand {
         room.recorder().matchStarted();
 
         room.broadcast(ServerMessages.players(room.game().getPlayers()));
+        room.broadcast(ServerMessages.board(room.game().getBoard())); //new board
         room.broadcast(ServerMessages.begin(room.game().getCurrentPlayer().getName()));
     }
 }
