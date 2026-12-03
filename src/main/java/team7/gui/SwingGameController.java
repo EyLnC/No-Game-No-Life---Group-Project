@@ -14,6 +14,7 @@ import team7.model.TurnEvent;
 import team7.net.GameClient;
 import team7.net.Protocol;
 import team7.service.GameService;
+import team7.model.PawnColor;
 
 /**
  * Handles GUI actions and received events.
@@ -59,14 +60,10 @@ final class SwingGameController {
     static GameService createLocalGame() {
         GameService game = new GameService();
 
-        String[] colors = {
-            "blue", "red", "green", "yellow"
-        };
+        PawnColor[] colors = PawnColor.values();
 
         for (int i = 0; i < colors.length; i++) {
-            game.addPlayer(
-                    new Player("Player " + (i + 1), colors[i])
-            );
+            game.addPlayer(new Player("Player " + (i + 1), colors[i].id()));
         }
 
         game.startGame();
@@ -461,7 +458,7 @@ final class SwingGameController {
             view.controls.setButtonText("Start game");
 
             view.controls.showStatus(
-                    "Lobby · " + players.size() + "/4 players",
+                    "Lobby · " + players.size() + "/" + GameService.DEFAULT_MAX_PLAYERS + "players",
                     GameView.INK
             );
 

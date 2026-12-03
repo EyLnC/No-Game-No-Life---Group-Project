@@ -11,6 +11,8 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 
+import team7.model.PawnColor;
+
 // Setup screen shown before joining the lobby.
 public class JoinPanel extends JPanel {
 
@@ -47,7 +49,7 @@ public class JoinPanel extends JPanel {
     private final JLabel status
             = new JLabel("Choose your name and pawn.");
 
-    private String color = "blue";
+    private String color = PawnColor.values()[0].id();
 
     public JoinPanel(Consumer<Settings> onEnter) {
         super(new GridBagLayout());
@@ -80,11 +82,8 @@ public class JoinPanel extends JPanel {
         JPanel pawns = Ui.panel();
         ButtonGroup group = new ButtonGroup();
 
-        String[] colors = {
-            "blue", "red", "green", "yellow"
-        };
-
-        for (String option : colors) {
+        for (PawnColor pawn : PawnColor.values()) {
+            String option = pawn.id();    
             JToggleButton button
                     = new JToggleButton(
                             option,

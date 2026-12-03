@@ -4,14 +4,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Arrays;
 
+import team7.model.PawnColor;
 import team7.model.GameState;
 import team7.model.Player;
 
 //JOIN|nickname|color  
 final class JoinCommand implements ServerCommand {
 
-    static final List<String> PAWN_COLORS = List.of("blue", "red", "green", "yellow");
+    //get colors from model
+    static final List<String> PAWN_COLORS = Arrays.stream(PawnColor.values()).map(PawnColor::id).toList();
 
     @Override
     public void execute(GameRoom room, ClientSession sender, String[] args) {
@@ -31,7 +34,7 @@ final class JoinCommand implements ServerCommand {
         List<Player> players = room.game().getPlayers();
         int index = players.size();
 
-        if (index >= PAWN_COLORS.size()) {
+        if (index >= room.game().getMaxPlayers()) {
             sender.send(ServerMessages.error("The room is full."));
             return;
         }
