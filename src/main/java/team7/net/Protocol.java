@@ -15,7 +15,7 @@ public final class Protocol {
     public static final String SERVER_NAME = "SERVER";
 
     // ----- client -> server -----
-    public static final String JOIN  = "JOIN";   // JOIN|nickname
+    public static final String JOIN  = "JOIN";   // JOIN|nickname|color
     public static final String START = "START";  // START
     public static final String ROLL  = "ROLL";   // ROLL
     public static final String CHAT  = "CHAT";   // CHAT|text
@@ -23,7 +23,7 @@ public final class Protocol {
 
     // ----- server -> client -----
     public static final String WELCOME = "WELCOME"; // WELCOME|index|name|color
-    public static final String BOARD   = "BOARD";   // BOARD|L:1:20,...|S:90:5,...
+    public static final String BOARD   = "BOARD";   // BOARD|bottom:top,...|head:tail,...
     public static final String PLAYERS = "PLAYERS"; // PLAYERS|name:color:pos,...
     public static final String BEGIN   = "BEGIN";   // BEGIN|currentPlayerName
     public static final String TURN    = "TURN";    // TURN|name|dice|old|final|event|next|state

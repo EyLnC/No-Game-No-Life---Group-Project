@@ -11,6 +11,8 @@ import java.util.Collections;
 
 import team7.db.MatchRepositoryFactory;
 
+//find local ip of host
+
 //opens the port and gives every player their own ClientHandler thread
 public class GameServer {
 

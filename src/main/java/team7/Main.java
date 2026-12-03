@@ -78,6 +78,7 @@ public class Main {
                                 "Host a game"
                         );
 
+                //server is started once, so when name/color error player tries again in the same window
                 if (hosting) {
                     if (hostedPort == null) {
                         GameServer.startInBackground(
