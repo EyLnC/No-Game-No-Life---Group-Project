@@ -8,6 +8,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import team7.model.Player;
+import team7.service.GameService;
 
 // Waiting screen, updated from the server's player roster.
 public class LobbyPanel extends JPanel {
@@ -91,7 +92,7 @@ public class LobbyPanel extends JPanel {
 
         status.setText(
                 players.size()
-                + " / 4 players · "
+                + " / " + GameService.DEFAULT_MAX_PLAYERS + "players · "
                 + (mine
                         ? "Start once everyone has joined."
                         : "Waiting for the host.")
