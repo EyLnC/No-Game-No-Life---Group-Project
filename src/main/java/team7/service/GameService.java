@@ -30,7 +30,7 @@ public class GameService {
     // for this game session
     private final int maxPlayers;
 
-    private final Board board;
+    private Board board;
     private final DiceService diceService;
     private final BoardEventService boardEventService;
 
@@ -117,7 +117,7 @@ public class GameService {
 
         // there can not players with same name and same colors
         for (Player p : players) {
-            if (p.getName().equals(player.getName())) { // compare names, case-sensitive
+            if (p.getName().equalsIgnoreCase(player.getName())) { // compare names, case-insensitive like database
                 throw new IllegalArgumentException("name already exists");
             }
             if (p.getColor().equalsIgnoreCase(player.getColor())) { // compare colors
@@ -137,6 +137,11 @@ public class GameService {
         if (players.size() < MIN_PLAYERS) {
             throw new IllegalStateException(
                     "At least " + MIN_PLAYERS + " players are required.");
+        }
+
+        // new random board if previous finished 
+        if (state == GameState.FINISHED) {
+            board = new Board();
         }
 
         // Reset all players to the first square.
@@ -164,9 +169,6 @@ public class GameService {
         int diceValue = diceService.roll();
 
         int attemptedPosition = oldPosition + diceValue;
-
-        // saved because currentPlayerIndex changes in moveToNextPlayer()
-        int playerIndex = currentPlayerIndex;
 
         String nextPlayerName;
         int finalPosition;
@@ -219,10 +221,8 @@ public class GameService {
         // for GUI what happened in one object
         return new TurnResult(
                 currentPlayer.getName(),
-                playerIndex,
                 diceValue,
                 oldPosition,
-                attemptedPosition,
                 finalPosition,
                 eventType,
                 state,
@@ -294,7 +294,8 @@ public class GameService {
         }
     }
 
-    public Board getBoard() {
+    // threads get the latest board
+    public synchronized Board getBoard() {
         return board;
     }
 
@@ -335,10 +336,8 @@ public class GameService {
     // Stores the result of one turn for GUI usage
     public record TurnResult(
             String playerName,
-            int playerIndex,
             int diceValue,
             int oldPosition,
-            int attemptedPosition,
             int finalPosition,
             TurnEvent eventType,
             GameState gameState,

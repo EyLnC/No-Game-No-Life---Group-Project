@@ -12,6 +12,7 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 
 import team7.model.PawnColor;
+import team7.net.Protocol;
 
 // Setup screen shown before joining the lobby.
 public class JoinPanel extends JPanel {
@@ -141,13 +142,13 @@ public class JoinPanel extends JPanel {
                         = name.getText().trim();
 
                 if (nickname.isEmpty()
-                        || nickname.length() > 24
+                        || nickname.codePointCount(0, nickname.length()) > Protocol.MAX_NAME_LENGTH
                         || nickname.matches(
                                 ".*[|,:\\r\\n].*"
                         )) {
 
                     throw new IllegalArgumentException(
-                            "Use 1–24 characters without | , or :."
+                            "Use 1-" + Protocol.MAX_NAME_LENGTH + " characters without | , or :."
                     );
                 }
 
