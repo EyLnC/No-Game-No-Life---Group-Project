@@ -101,6 +101,14 @@ class GameRoomTest {
 
     // ---------- joining ----------
     @Test
+    void nameDifferingOnlyInCaseIsRefused() {
+        join("Eya", "blue");
+        FakeSession copy = join("eya", "red");
+        assertNull(copy.getPlayer());
+        assertTrue(copy.last().startsWith("ERROR|"));
+    }
+
+    @Test
     void joinSendsWelcomeAndBoard() {
         FakeSession eya = join("Eya", "blue");
         assertEquals("WELCOME|0|Eya|blue", eya.received.get(0));

@@ -8,6 +8,9 @@ public final class Protocol {
 
     public static final String SEPARATOR = "|";
 
+    // Longest nickname allowed
+    public static final int MAX_NAME_LENGTH = 24;
+
     // Sender name the server uses for its own notices in CHAT
     public static final String SERVER_NAME = "SERVER";
 

@@ -40,6 +40,12 @@ final class JoinCommand implements ServerCommand {
         }
 
         String name = Protocol.sanitizeName(nickname);
+        // check the name length
+        if (name.codePointCount(0, name.length()) > Protocol.MAX_NAME_LENGTH) {
+            sender.send(ServerMessages.error(
+                    "Name is too long (max " + Protocol.MAX_NAME_LENGTH + " characters)."));
+            return;
+        }
         if (name.isEmpty()) {
             name = "Player " + (index + 1);
         }

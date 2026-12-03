@@ -117,7 +117,7 @@ public class GameService {
 
         // there can not players with same name and same colors
         for (Player p : players) {
-            if (p.getName().equals(player.getName())) { // compare names, case-sensitive
+            if (p.getName().equalsIgnoreCase(player.getName())) { // compare names, case-insensitive like database
                 throw new IllegalArgumentException("name already exists");
             }
             if (p.getColor().equalsIgnoreCase(player.getColor())) { // compare colors
