@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.Optional;
 
 /* Can be expanded/changed:
 grid size
@@ -31,6 +32,7 @@ public class Board {
     //list references never change, only copied
     private final List<Snake> snakes = new ArrayList<>();
     private final List<Ladder> ladders = new ArrayList<>();
+    private final List<BoardEvent> events = new ArrayList<>();
     private final Random random = new Random();
 
     //new board is new random layout
@@ -47,14 +49,18 @@ public class Board {
             int first = nextUnusedSquare(usedSquares, NO_ROW); 
             int second = nextUnusedSquare(usedSquares, rowOf(first));
             //smaller one is bottom, bigger one is top
-            ladders.add(new Ladder(Math.min(first, second), Math.max(first, second)));
+            Ladder ladder = new Ladder(Math.min(first, second), Math.max(first, second));
+            ladders.add(ladder);
+            events.add(ladder);
         }
 
         for (int i = 0; i < SNAKE_NUM; i++) {
             int first = nextUnusedSquare(usedSquares, NO_ROW);
             int second = nextUnusedSquare(usedSquares, rowOf(first));
             //bigger one is head, smaller one is tail
-            snakes.add(new Snake(Math.max(first, second), Math.min(first, second)));
+            Snake snake = new Snake(Math.max(first, second), Math.min(first, second));
+            snakes.add(snake);
+            events.add(snake);
         }
     }
 
@@ -84,19 +90,12 @@ public class Board {
     }
 
     // Return the destination if an event starts here, otherwise just stay
-    public int applyBoardEvent(int position) {
-        for (Ladder ladder : ladders) {
-            if (ladder.startsAt(position)) {
-                return ladder.getTop();
-            }
-        }
-        for (Snake snake : snakes) {
-            if (snake.startsAt(position)) {
-                return snake.getTail();
-            }
-        }
-        return position;
+    public Optional<BoardEvent> eventAt(int square) {
+    for (BoardEvent event : events) {
+        if (event.startsAt(square)) return Optional.of(event);
     }
+    return Optional.empty();
+}
 
     //copies of lists for GUI and services, read-only
     public List<Snake> getSnakes() {

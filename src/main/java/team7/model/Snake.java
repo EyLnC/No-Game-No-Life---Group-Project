@@ -2,7 +2,7 @@ package team7.model;
 
 //Represents a snake on the board,
 //Snake drops the player from the high position to the lower one
-public class Snake {
+public class Snake implements BoardEvent{
     //head -  higher square
     private final int head;
 
@@ -19,15 +19,25 @@ public class Snake {
         this.tail = tail;
     }
     
+    //for GUI
     public int getHead() { 
         return head;
     }
     public int getTail() {
         return tail;
     }
-
-    //Checks if the player landed on the snake's head
-    public boolean startsAt(int position) {
-        return position == head;
+    
+    //for interface of Board Event
+    @Override 
+    public int start(){
+        return head;
+    }
+    @Override 
+    public int destination(){
+        return tail;
+    }
+    @Override 
+    public TurnEvent type(){
+        return TurnEvent.SNAKE;
     }
 }
