@@ -3,15 +3,15 @@
 # 🐍🎲 Snakes & Ladders Online 🪜✨
 
 ### *by Team 7 — **No Game No Life***
-
 *A cozy board game from overseas built in Java Swing with real-time networking & a match-history database.*
+
+<img width="720" alt="gameplay" src="https://github.com/user-attachments/assets/04d6329d-0732-4d33-921d-37a67bba46a9" />
 
 ---
 
 ## 🌸 Table of Contents
 
 - [What is this?](#-what-is-this)
-- [Sneak Peek](#-sneak-peek)
 - [Features](#-features)
 - [How to Play](#-how-to-play)
 - [Getting Started](#-getting-started)
@@ -27,31 +27,9 @@
 This is our team project for **Java Programming Lab 2 (자바프로그래밍실습 2)**.
 We took the classic board game everyone played as a kid and gave it a little upgrade:
 
-- 🏠 **Play together on one computer** (Local mode), or
-- 🌐 **Play with friends on different computers** over the network (Host / Join),
-- 💾 and every finished match is **saved to a database** — winners, rankings, pawn colours, and even the chat!
-
----
-
-## 📸 Sneak Peek
-
-<!-- Replace the paths below with your own screenshots. A GIF of a full turn is extra cute! -->
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/images/launcher.png" width="300"/><br/><b>🚪 Launcher</b><br/><sub>Host, Join, or play Local</sub></td>
-    <td align="center"><img src="docs/images/lobby.png" width="300"/><br/><b>🛋️ Lobby</b><br/><sub>Waiting for friends to join</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/gameplay.png" width="300"/><br/><b>🎲 Gameplay</b><br/><sub>Roll, climb, slide, repeat</sub></td>
-    <td align="center"><img src="docs/images/winner.png" width="300"/><br/><b>🏆 Winner!</b><br/><sub>Final ranking + play again</sub></td>
-  </tr>
-</table>
-
-<div align="center">
-<!-- Optional: a short GIF of a ladder climb or snake slide -->
-<img src="docs/images/demo.gif" width="560"/>
-</div>
+- 🏠 **Play together on one computer** (Local mode)
+- 🌐 **Play with friends on different computers** over the network (Host / Join)
+- 💾 and every finished match is **saved to a database**: winners, rankings, pawn colours, and even the chat!
 
 ---
 
@@ -62,12 +40,12 @@ We took the classic board game everyone played as a kid and gave it a little upg
 | 🎲 | **Classic rules** | Roll the dice, climb ladders 🪜, slide down snakes 🐍 |
 | 👯 | **2–4 players** | Each with their own pawn colour 🔴🟡🟢🔵 |
 | 🏠 | **Local mode** | Pass-and-play on one computer |
-| 🌐 | **Online mode** | One player hosts, the others join with the host's IP |
+| 🌐 | **Online mode** | One player hosts and the others join with the host's IP |
 | 💬 | **Live chat** | Talk while you play, 한국어 OK 🇰🇷 |
 | 🔁 | **Rematch** | "Play again" without leaving the room |
 | 🏅 | **Leaderboard** | Type `/top` in chat to see the best players |
 | 💾 | **Match history** | Results, rankings, colours and chat saved to MariaDB |
-| 🛟 | **Drop-safe** | If someone disconnects mid-game, the turn passes on — no freezing! |
+| 🛟 | **Drop-safe** | If someone disconnects mid-game the turn passes on. no freezing! |
 
 ---
 
@@ -82,7 +60,6 @@ We took the classic board game everyone played as a kid and gave it a little upg
 
 ## Rules 
 !!! Must get an exact dice roll to get to 100 !!!
-
 
 ---
 
@@ -130,6 +107,8 @@ java -jar target/<your-jar-name>.jar
 
 ## 🧩 How It Works
 
+</div>
+
 ```mermaid
 flowchart LR
     A["🎮 Player 1<br/>Swing GUI"] <-->|TCP socket| S
@@ -138,7 +117,7 @@ flowchart LR
     S["🖥️ GameServer<br/>port 5050<br/>one thread per player"] -->|JDBC, at match end| D[("🐬 MariaDB<br/>match history")]
 ```
 
-**The server is the boss 👑** — it owns the rules, decides whose turn it is, and tells every player what happened. Players just send commands and draw what the server says.
+**The server is the boss 👑** it owns the rules, decides whose turn it is, and tells every player what happened. Players just send commands and draw what the server says.
 
 ### 📁 Project structure
 
@@ -153,30 +132,28 @@ src/main/java/team7/
 docs/                📚 protocol, setup guide, design notes
 ```
 
-<!-- ✏️ Adjust folder names if yours differ -->
-
 ### 🪄 Design patterns we used
 
 | Pattern | Where | Why it's cute 💡 |
 |---|---|---|
-| **Command** | `ServerCommand` (Join, Start, Roll, Chat, Leaderboard) | Adding `/top` took **one new class + one line** — no giant `if/else`! |
-| **Observer** | `ServerMessageListener` | The GUI just *listens* for server messages |
+| **Command** | `ServerCommand` (Join, Start, Roll, Chat, Leaderboard) | Adding `/top` took **one new class + one line**  |
+| **Observer** | `ServerMessageListener` | The GUI just listens for server messages |
 | **Singleton** | `DatabaseConnector` | One shared way to connect to the DB |
 | **Simple Factory** | `MatchRepositoryFactory` | Picks the real DB or a "do-nothing" one |
 | **Null Object** | `NoOpMatchRepository` | No DB? No crash — it quietly does nothing |
 | **Decorator** | `AsyncMatchRepository` | Saves matches in the background so the game never freezes |
 
-Plus **SOLID** principles throughout — e.g. `GameServer` went from **713 → 123 lines** by giving each class one job. ✂️
+Plus **SOLID** principles throughout — like `GameServer` went from **713 → 123 lines** by giving each class one job
 
 ---
 
 ## 🧪 Testing
 
-We wrote **JUnit tests** covering server logic, real socket connections, and real database saves 🧪
+We wrote JUnit tests covering server logic, real socket connections, and real database saves 🧪
 
 What we test:
 - 🙅 rolling when it's not your turn
-- 👥 duplicate or weird nicknames
+- 👥 duplicate or long nicknames
 - 🔌 a player disconnecting mid-game
 - 🐬 the database being down
 - 💬 chat with special characters
@@ -189,16 +166,12 @@ mvn test
 
 ## 🩹 Bumps Along the Way
 
-Every project has its dramas. Here are some of ours 🫠
-
 | 😵 Problem | 🔍 Cause | ✅ Fix |
 |---|---|---|
 | Project wouldn't compile | `GameClient.join(...)` was declared twice | Removed the duplicate |
 | MariaDB wouldn't start on Mac | Old Homebrew MySQL files were left over | Moved the old config/data aside, reinstalled MariaDB |
 | Chat messages showed the wrong sender | Local chat used the current-turn player | Chat now goes through the server, which knows who sent it |
-| "Connection refused" | Joined before anyone was hosting | Start the Host first! 😅 |
-
-<!-- ✏️ Add your teammates' favourite bugs too! -->
+| "Connection refused" | Joined before anyone was hosting | Start the Host first! |
 
 ---
 
@@ -206,19 +179,41 @@ Every project has its dramas. Here are some of ours 🫠
 
 <div align="center">
 
-| <img src="docs/images/avatar-eya.png" width="100"/> | <img src="docs/images/avatar-2.png" width="100"/> | <img src="docs/images/avatar-3.png" width="100"/> | <img src="docs/images/avatar-4.png" width="100"/> |
-|:---:|:---:|:---:|:---:|
-| **Eya** | **Sarah** | **Zhansaya** | **Anastasiya** |
-| 🌐 Networking & 💾 Database | ✏️ *role* | ✏️ *role* | ✏️ *role* |
-| [@EyLnC](https://github.com/EyLnC) | ✏️ *@github* | ✏️ *@github* | ✏️ *@github* |
+<table>
+  <tr>
+    <td align="center">
+      <img width="100" alt="Eya" src="https://github.com/user-attachments/assets/d68bf139-b442-4609-a17d-030de93e1a34" /><br/>
+      <b>Eya</b><br/>
+      DB 담당 (Database 및 Networking)<br/>
+      <a href="https://github.com/EyLnC">@EyLnC</a>
+    </td>
+    <td align="center">
+      <img width="100" alt="Anastasiya" src="https://github.com/user-attachments/assets/11dfd2e4-70ee-4976-9e6f-fda1be14fde3" /><br/>
+      <b>Anastasiya</b><br/>
+      테스트/문서화 담당 (QA, 발표자료, API 문서)<br/>
+      <a href="https://github.com/inoyashii">@inoyashii</a>
+    </td>
+    <td align="center">
+      <img width="100" alt="Zhansaya" src="https://github.com/user-attachments/assets/c84b1295-8b7d-435d-a1e2-1b176d2a8381" /><br/>
+      <b>Zhansaya</b><br/>
+      메인로직 담당<br/>
+      <a href="https://github.com/Zhansaya8">@Zhansaya8</a>
+    </td>
+    <td align="center">
+      <img width="100" alt="Sarah" src="https://github.com/user-attachments/assets/d6510c95-4fed-466f-8f65-7e4298b0da48" /><br/>
+      <b>Sarah</b><br/>
+       View 담당 (프론트엔드 및 GUI)<br/>
+      <a href="https://github.com/fatinsaraaa">@fatinsaraaa</a>
+    </td>
+  </tr>
+</table>
 
 </div>
 
-<!-- Avatars can be cartoon/pixel versions of yourselves, or your pawn colours! -->
 
 ### 🤖 About AI use
 
-We used AI tools as a helper for debugging, design discussions and translation (Korean ↔ English).
+We used AI tools as a helper for debugging, design discussions and translation (Korean to English).
 Every design decision was made by the team, and each of us can explain our own part of the code.
 
 ---
