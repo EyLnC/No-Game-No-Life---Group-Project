@@ -10,6 +10,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -183,6 +187,47 @@ class GameRoomTest {
 
         room.handle(sarah, "ROLL");
         assertEquals("ERROR|It is not your turn.", sarah.last());
+    }
+
+    @Test
+    void concurrentRollsFromTheSamePlayerAdvanceOnlyOnce() throws Exception {
+        FakeSession eya = join("Eya", "blue");
+        join("Sarah", "red");
+        room.handle(eya, "START");
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Runnable roll = () -> {
+            ready.countDown();
+            try {
+                if (!go.await(5, TimeUnit.SECONDS)) {
+                    throw new AssertionError("roll test did not start");
+                }
+                room.handle(eya, "ROLL");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(exception);
+            }
+        };
+
+        try {
+            var first = executor.submit(roll);
+            var second = executor.submit(roll);
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            go.countDown();
+            first.get(5, TimeUnit.SECONDS);
+            second.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertEquals(1, eya.count(Protocol.TURN));
+        assertEquals(1, eya.count(Protocol.ERROR));
+        assertEquals(1, room.recorder().getTurnCount());
+        assertEquals("Sarah", room.game().getCurrentPlayer().getName());
     }
 
     @Test

@@ -168,4 +168,39 @@ class NetworkGameTest {
         a.close();
         c.close();
     }
+
+    @Test
+    void currentPlayerDisconnectPassesTurnToTheNextClient() throws Exception {
+        startServer();
+        Inbox aIn = new Inbox();
+        Inbox bIn = new Inbox();
+        Inbox cIn = new Inbox();
+        GameClient a = connect(aIn);
+        GameClient b = connect(bIn);
+        GameClient c = connect(cIn);
+
+        try {
+            a.join("A", "blue");
+            aIn.await("WELCOME");
+            b.join("B", "red");
+            bIn.await("WELCOME");
+            c.join("C", "green");
+            cIn.await("WELCOME");
+
+            a.start();
+            assertEquals("BEGIN|A", aIn.await("BEGIN"));
+
+            // A is the current player. Closing its socket must pass the turn to B.
+            a.close();
+
+            assertEquals("LEAVE|A", bIn.await("LEAVE"));
+            assertEquals("CURRENT|B", bIn.await("CURRENT"));
+            assertEquals("LEAVE|A", cIn.await("LEAVE"));
+            assertEquals("CURRENT|B", cIn.await("CURRENT"));
+        } finally {
+            a.close();
+            b.close();
+            c.close();
+        }
+    }
 }
