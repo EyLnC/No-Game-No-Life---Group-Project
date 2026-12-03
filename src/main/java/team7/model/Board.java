@@ -43,7 +43,7 @@ public class Board {
     // throw error if snakes/ladders cannot fit on the board
     private static void validateConfig() {
         int needed = (SNAKE_NUM + LADDER_NUM) * 2; // each snake/ladder uses 2 squares
-        int available = LAST_SQUARE - FIRST_SQUARE - 1; // squares 2..99, start and finish stay free
+        int available = (LAST_SQUARE - FIRST_SQUARE - 1)/4; // squares 2..99, start and finish stay free
         if (needed > available) {
             throw new IllegalStateException(
                     "Too many snakes/ladders: need " + needed + " squares, but only " + available + " are free");
