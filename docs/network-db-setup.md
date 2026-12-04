@@ -23,6 +23,25 @@ is chat. This proves the server works before anyone touches `GameFrame`.
 To play across two laptops, use the server machine's LAN address instead of
 `localhost` and allow inbound TCP 5050 through the firewall.
 
+### LAN and firewall checklist
+
+- Put both computers on the same ordinary Wi-Fi network. Guest Wi-Fi often
+  blocks computer-to-computer connections.
+- On the host, allow Java/Eclipse/IntelliJ to accept incoming connections and
+  allow inbound **TCP 5050** in the operating-system firewall.
+- In the joining window, enter the host's displayed address and the same port.
+- On macOS/Linux, test the port from the other computer with:
+
+  ```bash
+  nc -vz 192.168.1.15 5050
+  ```
+
+- A timeout usually means a firewall, wrong IP, or isolated Wi-Fi network.
+  A refused connection usually means that the server is not running or the
+  port is wrong.
+- If the host shows `localhost`, it did not find a shareable LAN address;
+  find the computer's IPv4 address manually and enter it on the joining side.
+
 ## 3. Database (MariaDB)
 
 Only the person who **hosts** needs a database: the server is the only part

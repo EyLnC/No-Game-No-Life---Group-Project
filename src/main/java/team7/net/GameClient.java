@@ -21,6 +21,8 @@ public class GameClient {
         // 5-second limit: a wrong IP fails quickly instead of freezing for a minute
         this.socket = new Socket();
         socket.connect(new InetSocketAddress(host, port), 5000);
+        socket.setKeepAlive(true);
+        socket.setTcpNoDelay(true);
         this.listener = listener;
         this.out = new PrintWriter(new OutputStreamWriter(
                 socket.getOutputStream(), StandardCharsets.UTF_8), true);

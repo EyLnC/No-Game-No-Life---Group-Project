@@ -1,5 +1,10 @@
 package team7;
 
+import java.net.BindException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -97,10 +102,7 @@ public class Main {
                         );
                     }
 
-                    shareAddress
-                            = GameServer.lanAddress()
-                            + ":"
-                            + settings.port();
+                    shareAddress = GameServer.shareAddress(settings.port());
                 }
 
                 String address
@@ -137,18 +139,12 @@ public class Main {
                 } catch (Exception exception) {
                     frame.cancelConnection();
 
-                    Throwable cause
-                            = exception.getCause();
+                    Throwable cause = exception.getCause() == null
+                            ? exception
+                            : exception.getCause();
+                    String reason = connectionFailureMessage(cause, settings);
 
-                    String reason
-                            = cause == null
-                                    ? exception.getMessage()
-                                    : cause.getMessage();
-
-                    form.busy(
-                            false,
-                            "Connection failed. Check the IP and port."
-                    );
+                    form.busy(false, reason);
 
                     JOptionPane.showMessageDialog(
                             setup,
@@ -160,5 +156,35 @@ public class Main {
             }
 
         }.execute();
+    }
+
+    private static String connectionFailureMessage(
+            Throwable problem,
+            JoinPanel.Settings settings) {
+
+        if (problem instanceof BindException) {
+            return "Cannot start the server on port " + settings.port()
+                    + ". The port may already be in use; choose another port.";
+        }
+
+        if (problem instanceof UnknownHostException) {
+            return "The host address is not valid: " + settings.host() + ".";
+        }
+
+        if (problem instanceof SocketTimeoutException) {
+            return "Connection timed out. Check the IP, same Wi-Fi network, "
+                    + "and firewall TCP port " + settings.port() + ".";
+        }
+
+        if (problem instanceof ConnectException) {
+            return "The server refused the connection. Check that it is running, "
+                    + "the IP and port are correct, and TCP port "
+                    + settings.port() + " is allowed in the firewall.";
+        }
+
+        String details = problem.getMessage();
+        return details == null || details.isBlank()
+                ? "Connection failed. Check the IP, port and firewall."
+                : "Connection failed: " + details;
     }
 }

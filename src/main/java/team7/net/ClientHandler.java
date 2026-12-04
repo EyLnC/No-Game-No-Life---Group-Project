@@ -23,6 +23,8 @@ public class ClientHandler implements Runnable, ClientSession {
     public ClientHandler(Socket socket, GameRoom room) throws IOException {
         this.socket = socket;
         this.room = room;
+        socket.setKeepAlive(true);
+        socket.setTcpNoDelay(true);
         // Created here (not in run()) so broadcasts sent before the thread starts are not lost
         this.out = new PrintWriter(new OutputStreamWriter(
                 socket.getOutputStream(), StandardCharsets.UTF_8), true);

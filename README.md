@@ -96,6 +96,12 @@ java -jar target/snakes-and-ladder.jar
 2. 🙋 **Friends** choose *Join a game* and type that IP.
 3. 🔌 Everyone must be on the **same network**. The server uses port **5050**.
 
+If macOS asks whether Java may accept incoming connections, choose **Allow**.
+If players cannot connect, allow inbound TCP 5050 in the host's firewall and
+make sure the network is not guest Wi-Fi with client isolation. The host may
+see more than one address when a VPN or multiple adapters are active; try the
+displayed addresses one by one.
+
 ### 💾 Setting up the database (host only, optional)
 
 1. Run `schema.sql` in MariaDB to create the tables.

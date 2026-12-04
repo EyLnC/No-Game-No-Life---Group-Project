@@ -3,11 +3,14 @@ package team7.net;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import team7.db.MatchRepositoryFactory;
 
@@ -37,7 +40,7 @@ public class GameServer {
 
     // Used when starting a separate server from the terminal and blocks
     public void start(int port) throws IOException {
-        serverSocket = new ServerSocket(port);
+        serverSocket = openServerSocket(port);
         System.out.println("[server] waiting for players on port " + port);
         acceptLoop();
     }
@@ -49,7 +52,7 @@ public class GameServer {
 
     // Opens the port now (so errors show immediately) and accepts players on a daemon thread
     public GameServer listenInBackground(int port) throws IOException {
-        serverSocket = new ServerSocket(port);
+        serverSocket = openServerSocket(port);
 
         Thread acceptThread = new Thread(this::acceptLoop, "server-accept");
         acceptThread.setDaemon(true);
@@ -57,6 +60,14 @@ public class GameServer {
 
         System.out.println("[server] hosting on port " + serverSocket.getLocalPort());
         return this;
+    }
+
+    // Reuse the port after a quick restart, while still binding on all local interfaces.
+    private static ServerSocket openServerSocket(int port) throws IOException {
+        ServerSocket socket = new ServerSocket();
+        socket.setReuseAddress(true);
+        socket.bind(new InetSocketAddress(port));
+        return socket;
     }
 
     // The real port (useful when started on port 0 in a test)
@@ -91,8 +102,10 @@ public class GameServer {
         }
     }
 
-    // Find a local network address to show in the host's lobby
-    public static String lanAddress() {
+    // Find all usable local IPv4 addresses to show in the host's lobby.
+    public static List<String> lanAddresses() {
+        List<String> addresses = new ArrayList<>();
+
         try {
             for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!network.isUp() || network.isLoopback() || network.isVirtual()) {
@@ -100,14 +113,40 @@ public class GameServer {
                 }
                 for (InetAddress address : Collections.list(network.getInetAddresses())) {
                     if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
-                        return address.getHostAddress();
+                        String ip = address.getHostAddress();
+                        if (!addresses.contains(ip)) {
+                            addresses.add(ip);
+                        }
                     }
                 }
             }
         } catch (SocketException e) {
             // fall back to localhost
         }
-        return "localhost";
+        return List.copyOf(addresses);
+    }
+
+    // Backward-compatible helper for callers that need one preferred address.
+    public static String lanAddress() {
+        List<String> addresses = lanAddresses();
+        return addresses.isEmpty() ? "localhost" : addresses.get(0);
+    }
+
+    // Address(es) that the host can copy to the other players.
+    public static String shareAddress(int port) {
+        List<String> addresses = lanAddresses();
+        if (addresses.isEmpty()) {
+            return "localhost:" + port + " (local computer only)";
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (String address : addresses) {
+            if (result.length() > 0) {
+                result.append(" or ");
+            }
+            result.append(address).append(":").append(port);
+        }
+        return result.toString();
     }
 
     public static void main(String[] args) throws IOException {
