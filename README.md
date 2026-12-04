@@ -140,10 +140,10 @@ docs/                📚 protocol, setup guide, design notes
 | **Observer** | `ServerMessageListener` | The GUI just listens for server messages |
 | **Singleton** | `DatabaseConnector` | One shared way to connect to the DB |
 | **Simple Factory** | `MatchRepositoryFactory` | Picks the real DB or a "do-nothing" one |
-| **Null Object** | `NoOpMatchRepository` | No DB? No crash — it quietly does nothing |
+| **Null Object** | `NoOpMatchRepository` | if No DB it doesn't crash, it quietly does nothing |
 | **Decorator** | `AsyncMatchRepository` | Saves matches in the background so the game never freezes |
 
-Plus **SOLID** principles throughout — like `GameServer` went from **713 → 123 lines** by giving each class one job
+Plus **SOLID** principles throughout, like `GameServer` went from **713 → 123 lines** by giving each class one job
 
 ---
 
